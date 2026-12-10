@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel Cleaner - Hapus Rumus & Break Link Otomatis</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- SheetJS (xlsx) Library -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        excel: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+    <!-- Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 leading-tight">Excel Formula & Link Cleaner</h1>
+                    <p class="text-xs text-slate-500">Ubah rumus ke nilai & putus link eksternal secara instan</p>
+                </div>
+            </div>
+            <div class="hidden sm:flex items-center space-x-2 text-xs font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                </svg>
+                <span>100% Diproses di Browser (Aman & Privat)</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+
+        <!-- Custom Notification Banner (Pengganti alert) -->
+        <div id="alertBox" class="hidden mb-6 rounded-xl p-4 border flex items-start justify-between transition-all duration-300" role="alert">
+            <div class="flex items-start space-x-3">
+                <div id="alertIcon" class="mt-0.5"></div>
+                <div>
+                    <h3 id="alertTitle" class="text-sm font-semibold"></h3>
+                    <p id="alertMessage" class="text-sm mt-1"></p>
+                </div>
+            </div>
+            <button onclick="hideAlert()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <!-- Step 1: Upload Card -->
+        <div id="uploadSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden transition-all">
+            <div class="p-6 sm:p-8">
+                <div class="text-center max-w-xl mx-auto mb-6">
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Upload File Excel Anda</h2>
+                    <p class="text-sm text-slate-600 mt-2">
+                        Semua rumus di seluruh sheet (termasuk sheet tersembunyi) akan dikonversi menjadi nilai statis dan semua tautan ke file eksternal akan diputus.
+                    </p>
+                </div>
+
+                <!-- Opsi Pembersihan -->
+                <div class="max-w-lg mx-auto mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pengaturan Pembersihan</p>
+                    <label class="flex items-start space-x-3 cursor-pointer">
+                        <input type="checkbox" checked disabled class="mt-1 rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-not-allowed">
+                        <div class="text-sm">
+                            <span class="font-medium text-slate-800">Ubah Semua Rumus ke Nilai (Paste Values)</span>
+                            <p class="text-xs text-slate-500">Menghapus rumus & array formula di semua sheet sambil mempertahankan hasil nilainya.</p>
+                        </div>
+                    </label>
+                    <label class="flex items-start space-x-3 cursor-pointer">
+                        <input type="checkbox" checked disabled class="mt-1 rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-not-allowed">
+                        <div class="text-sm">
+                            <span class="font-medium text-slate-800">Break External Workbook Links & Name Manager</span>
+                            <p class="text-xs text-slate-500">Memutus referensi ke file Excel lain (<code class="bg-slate-200 px-1 rounded">[file.xlsx]</code>) dan membersihkan Defined Names eksternal.</p>
+                        </div>
+                    </label>
+                    <label class="flex items-start space-x-3 cursor-pointer pt-1 border-t border-slate-200">
+                        <input type="checkbox" id="removeHyperlinksCheckbox" class="mt-1 rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer">
+                        <div class="text-sm">
+                            <span class="font-medium text-slate-800">Hapus Hyperlink (URL / Email / File Path) juga</span>
+                            <p class="text-xs text-slate-500">Opsional: Menghapus tautan klik (hyperlink) pada sel, teks tetap dipertahankan.</p>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Drag and Drop Zone -->
+                <div id="dropZone" class="relative border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50/50 hover:bg-emerald-50/30 rounded-2xl p-8 sm:p-12 text-center transition-all cursor-pointer group">
+                    <input type="file" id="fileInput" accept=".xlsx, .xlsm, .xls, .xlsb" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                    
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                    </div>
+
+                    <p class="text-base font-semibold text-slate-800">
+                        Klik untuk memilih file atau tarik & lepas (drag & drop) di sini
+                    </p>
+                    <p class="text-xs text-slate-500 mt-1.5">
+                        Mendukung format <span class="font-medium text-slate-700">.xlsx, .xlsm, .xls, .xlsb</span>
+                    </p>
+
+                    <div class="mt-6">
+                        <span class="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 group-hover:bg-emerald-700 shadow-sm transition-colors">
+                            Pilih File Excel
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 2: Processing Indicator -->
+        <div id="processingSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-8 sm:p-12 text-center">
+            <div class="w-16 h-16 mx-auto mb-4 relative flex items-center justify-center">
+                <div class="w-16 h-16 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Sedang Membersihkan Workbook...</h3>
+            <p id="processingStatusText" class="text-sm text-slate-500 mt-2">Membaca struktur sheet dan mengonversi rumus...</p>
+            <div class="max-w-md mx-auto mt-6 bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div id="progressBar" class="bg-emerald-600 h-2.5 rounded-full transition-all duration-300" style="width: 15%"></div>
+            </div>
+        </div>
+
+        <!-- Step 3: Result & Download Section -->
+        <div id="resultSection" class="hidden space-y-6">
+            <!-- Success Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-emerald-600 px-6 py-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-bold">File Excel Berhasil Dibersihkan!</h2>
+                            <p id="resultFileNames" class="text-xs text-emerald-100 mt-0.5 break-all"></p>
+                        </div>
+                    </div>
+                    <button onclick="resetApp()" class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-500/50 transition-colors shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Upload File Lain
+                    </button>
+                </div>
+
+                <!-- Summary Stats -->
+                <div class="p-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                            <p class="text-xs font-medium text-slate-500">Total Sheet Diproses</p>
+                            <p id="statSheets" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+                            <p id="statHiddenSheets" class="text-xs text-slate-500 mt-1">Termasuk 0 sheet tersembunyi</p>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                            <p class="text-xs font-medium text-slate-500">Rumus Diubah ke Nilai</p>
+                            <p id="statFormulas" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+                            <p class="text-xs text-slate-500 mt-1">Sel rumus & array formula</p>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                            <p class="text-xs font-medium text-slate-500">Link Eksternal Diputus</p>
+                            <p id="statLinks" class="text-2xl font-bold text-blue-600 mt-1">0</p>
+                            <p class="text-xs text-slate-500 mt-1">Referensi file & Name Manager</p>
+                        </div>
+                    </div>
+
+                    <!-- Primary Action Button -->
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 pb-4">
+                        <button id="downloadBtn" onclick="downloadCleanedFile()" class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3.5 rounded-xl text-base font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-md shadow-emerald-600/20 transition-all cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            Download Excel Bersih (.xlsx)
+                        </button>
+                    </div>
+
+                    <!-- Rincian Per Sheet -->
+                    <div class="mt-6 border-t border-slate-200 pt-6">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3">Rincian Pembersihan Per Sheet</h3>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                                <thead class="bg-slate-50">
+                                    <tr>
+                                        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">No</th>
+                                        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Nama Sheet</th>
+                                        <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Status</th>
+                                        <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Rumus Dihapus</th>
+                                        <th scope="col" class="px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Link Eksternal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sheetDetailsBody" class="bg-white divide-y divide-slate-200">
+                                    <!-- Diisi via JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-5 mt-auto">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>Semua proses dilakukan secara lokal di perangkat Anda. Tidak ada data yang diunggah ke server.</p>
+            <p>Ditenagai oleh SheetJS Community Edition</p>
+        </div>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        // State Global Aplikasi
+        let cleanedWorkbook = null;
+        let outputFileName = 'Excel_BERSIH.xlsx';
+
+        // Referensi Elemen DOM
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const processingSection = document.getElementById('processingSection');
+        const resultSection = document.getElementById('resultSection');
+        const processingStatusText = document.getElementById('processingStatusText');
+        const progressBar = document.getElementById('progressBar');
+
+        // Event Listeners untuk Drag & Drop
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                dropZone.classList.add('border-emerald-500', 'bg-emerald-50/60');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => {
+                dropZone.classList.remove('border-emerald-500', 'bg-emerald-50/60');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+                handleFileSelection(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+
+        // Fungsi Alert Kustom (Pengganti alert() bawaan browser)
+        function showAlert(type, title, message) {
+            const alertBox = document.getElementById('alertBox');
+            const alertIcon = document.getElementById('alertIcon');
+            const alertTitle = document.getElementById('alertTitle');
+            const alertMessage = document.getElementById('alertMessage');
+
+            alertBox.className = 'mb-6 rounded-xl p-4 border flex items-start justify-between transition-all duration-300';
+            
+            if (type === 'error') {
+                alertBox.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+                alertIcon.innerHTML = `<svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            } else if (type === 'warning') {
+                alertBox.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+                alertIcon.innerHTML = `<svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+            } else {
+                alertBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+                alertIcon.innerHTML = `<svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            }
+
+            alertTitle.textContent = title;
+            alertMessage.textContent = message;
+            alertBox.classList.remove('hidden');
+        }
+
+        function hideAlert() {
+            document.getElementById('alertBox').classList.add('hidden');
+        }
+
+        // Validasi & Memulai Pembacaan File
+        function handleFileSelection(file) {
+            hideAlert();
+
+            const validExtensions = ['.xlsx', '.xlsm', '.xls', '.xlsb'];
+            const fileName = file.name;
+            const ext = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();
+
+            if (!validExtensions.includes(ext)) {
+                showAlert('error', 'Format File Tidak Didukung', 'Harap unggah file Excel dengan ekstensi .xlsx, .xlsm, .xls, atau .xlsb.');
+                fileInput.value = '';
+                return;
+            }
+
+            // Siapkan nama file output (selalu .xlsx agar bebas macro & clean)
+            const baseName = fileName.substring(0, fileName.lastIndexOf('.'));
+            outputFileName = `${baseName}_BERSIH.xlsx`;
+
+            // Tampilkan UI Loading
+            uploadSection.classList.add('hidden');
+            resultSection.classList.add('hidden');
+            processingSection.classList.remove('hidden');
+            updateProgress(20, 'Membaca file Excel ke memori...');
+
+            // Gunakan setTimeout agar UI sempat ter-render sebelum proses berat
+            setTimeout(() => {
+                readAndCleanExcel(file, fileName);
+            }, 100);
+        }
+
+        function updateProgress(percent, text) {
+            progressBar.style.width = `${percent}%`;
+            if (text) processingStatusText.textContent = text;
+        }
+
+        // Proses Utama Pembersihan Workbook
+        function readAndCleanExcel(file, originalFileName) {
+            const reader = new FileReader();
+            const removeHyperlinks = document.getElementById('removeHyperlinksCheckbox').checked;
+
+            reader.onload = function(e) {
+                try {
+                    updateProgress(45, 'Menganalisis struktur workbook dan semua sheet...');
+                    const data = new Uint8Array(e.target.result);
+
+                    // Baca workbook dengan mempertahankan style, format tanggal, dan metadata
+                    const workbook = XLSX.read(data, {
+                        type: 'array',
+                        cellFormula: true,
+                        cellStyles: true,
+                        cellNF: true,
+                        cellDates: false, // Pertahankan serial number & format z agar akurat
+                        bookVBA: false    // Buang macro VBA jika berasal dari .xlsm
+                    });
+
+                    setTimeout(() => {
+                        try {
+                            updateProgress(70, 'Menghapus rumus dan memutus external links...');
+                            const stats = cleanWorkbookData(workbook, removeHyperlinks);
+
+                            updateProgress(95, 'Menyiapkan hasil...');
+                            cleanedWorkbook = workbook;
+
+                            setTimeout(() => {
+                                renderResults(originalFileName, outputFileName, stats);
+                            }, 200);
+                        } catch (cleanErr) {
+                            console.error(cleanErr);
+                            resetApp();
+                            showAlert('error', 'Gagal Memproses Workbook', 'Terjadi kesalahan saat membersihkan rumus/link: ' + cleanErr.message);
+                        }
+                    }, 100);
+
+                } catch (readErr) {
+                    console.error(readErr);
+                    resetApp();
+                    showAlert('error', 'Gagal Membaca File Excel', 'Pastikan file tidak diproteksi password (encrypted) dan tidak rusak. Detail: ' + readErr.message);
+                }
+            };
+
+            reader.onerror = function() {
+                resetApp();
+                showAlert('error', 'Kesalahan Pembacaan File', 'Browser gagal membaca file dari perangkat Anda.');
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Fungsi Inti: Menghapus Formula & Break Links
+        function cleanWorkbookData(workbook, removeHyperlinks) {
+            let totalFormulasRemoved = 0;
+            let totalExternalLinksRemoved = 0;
+            let hiddenSheetsCount = 0;
+            const sheetDetails = [];
+
+            // 1. Bersihkan Workbook-level External Links & Defined Names (Name Manager)
+            if (workbook.Workbook) {
+                // Hapus referensi externalLinks jika ada
+                if (Array.isArray(workbook.Workbook.externalLinks)) {
+                    totalExternalLinksRemoved += workbook.Workbook.externalLinks.length;
+                    delete workbook.Workbook.externalLinks;
+                }
+
+                // Bersihkan Defined Names yang merujuk ke workbook eksternal (mengandung '[' atau ']' atau '#REF!')
+                if (Array.isArray(workbook.Workbook.Names)) {
+                    const initialNamesCount = workbook.Workbook.Names.length;
+                    workbook.Workbook.Names = workbook.Workbook.Names.filter(nameObj => {
+                        const ref = nameObj.Ref || '';
+                        const isExternal = ref.includes('[') || ref.includes(']') || ref.includes('#REF!') || ref.includes('http://') || ref.includes('https://');
+                        return !isExternal;
+                    });
+                    const removedNames = initialNamesCount - workbook.Workbook.Names.length;
+                    totalExternalLinksRemoved += removedNames;
+                }
+            }
+
+            // Cek status visibility masing-masing sheet dari metadata Workbook.Sheets
+            const sheetMetaMap = {};
+            if (workbook.Workbook && Array.isArray(workbook.Workbook.Sheets)) {
+                workbook.Workbook.Sheets.forEach((meta, idx) => {
+                    // Hidden: 0 = Visible, 1 = Hidden, 2 = VeryHidden
+                    sheetMetaMap[meta.name || workbook.SheetNames[idx]] = meta.Hidden || 0;
+                });
+            }
+
+            // 2. Iterasi ke semua sheet (termasuk sheet yang hidden)
+            workbook.SheetNames.forEach((sheetName) => {
+                const sheet = workbook.Sheets[sheetName];
+                if (!sheet) return;
+
+                const hiddenStatus = sheetMetaMap[sheetName] || 0;
+                if (hiddenStatus > 0) {
+                    hiddenSheetsCount++;
+                }
+
+                let sheetFormulasCount = 0;
+                let sheetExtLinksCount = 0;
+
+                // Iterasi ke seluruh properti sel di dalam sheet
+                const keys = Object.keys(sheet);
+                for (let i = 0; i < keys.length; i++) {
+                    const key = keys[i];
+
+                    // Tangani metadata level sheet
+                    if (key[0] === '!') {
+                        // Hapus array formula metadata jika ada
+                        if (key === '!array' || key === '!shared') {
+                            delete sheet[key];
+                        }
+                        // Opsional: Hapus hyperlinks level sheet jika dicentang
+                        if (key === '!hyperlinks' && removeHyperlinks) {
+                            sheetExtLinksCount += Array.isArray(sheet[key]) ? sheet[key].length : 1;
+                            delete sheet[key];
+                        }
+                        continue;
+                    }
+
+                    const cell = sheet[key];
+                    if (!cell || typeof cell !== 'object') continue;
+
+                    // Cek apakah sel memiliki rumus (cell.f)
+                    if (cell.f !== undefined) {
+                        const formulaStr = String(cell.f);
+                        // Deteksi apakah rumus ini merujuk ke file eksternal (biasanya format [NamaFile.xlsx]Sheet1!A1)
+                        if (formulaStr.includes('[') && formulaStr.includes(']')) {
+                            sheetExtLinksCount++;
+                        }
+
+                        sheetFormulasCount++;
+
+                        // Hapus properti rumus & metadata array formula
+                        delete cell.f;
+                        delete cell.F; // Range array formula jika ada
+
+                        // Pastikan sel memiliki nilai statis yang valid
+                        if (cell.v === undefined || cell.v === null) {
+                            // Jika rumus tidak punya cached value, jadikan string kosong agar tidak error
+                            cell.t = 's';
+                            cell.v = '';
+                        } else if (cell.t === 'e') {
+                            // Jika hasil cached value adalah error (misal #REF! atau #NAME? karena link putus),
+                            // pertahankan tampilan teksnya jika ada (cell.w), atau ubah ke string agar aman
+                            if (cell.w !== undefined) {
+                                cell.t = 's';
+                                cell.v = String(cell.w);
+                            }
+                        }
+                    }
+
+                    // Hapus hyperlink pada sel jika opsi dicentang
+                    if (cell.l !== undefined) {
+                        const target = (cell.l.Target || '').toLowerCase();
+                        // Jika opsi hapus semua hyperlink aktif, ATAU jika hyperlink mengarah ke file lokal/eksternal lain (.xls/.xlsx)
+                        const isExternalWorkbookLink = target.includes('.xls') || target.startsWith('file://');
+                        if (removeHyperlinks || isExternalWorkbookLink) {
+                            delete cell.l;
+                            sheetExtLinksCount++;
+                        }
+                    }
+                }
+
+                totalFormulasRemoved += sheetFormulasCount;
+                totalExternalLinksRemoved += sheetExtLinksCount;
+
+                sheetDetails.push({
+                    name: sheetName,
+                    hiddenStatus: hiddenStatus,
+                    formulasRemoved: sheetFormulasCount,
+                    linksRemoved: sheetExtLinksCount
+                });
+            });
+
+            return {
+                totalSheets: workbook.SheetNames.length,
+                hiddenSheetsCount,
+                totalFormulasRemoved,
+                totalExternalLinksRemoved,
+                sheetDetails
+            };
+        }
+
+        // Tampilkan Hasil Pembersihan ke UI
+        function renderResults(originalFileName, cleanedFileName, stats) {
+            processingSection.classList.add('hidden');
+            resultSection.classList.remove('hidden');
+
+            document.getElementById('resultFileNames').textContent = `${originalFileName} → ${cleanedFileName}`;
+            document.getElementById('statSheets').textContent = stats.totalSheets.toLocaleString('id-ID');
+            document.getElementById('statHiddenSheets').textContent = `Termasuk ${stats.hiddenSheetsCount} sheet tersembunyi`;
+            document.getElementById('statFormulas').textContent = stats.totalFormulasRemoved.toLocaleString('id-ID');
+            document.getElementById('statLinks').textContent = stats.totalExternalLinksRemoved.toLocaleString('id-ID');
+
+            // Isi tabel rincian per sheet
+            const tbody = document.getElementById('sheetDetailsBody');
+            tbody.innerHTML = '';
+
+            stats.sheetDetails.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition-colors';
+
+                let statusBadge = '';
+                if (item.hiddenStatus === 0) {
+                    statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">Visible</span>`;
+                } else if (item.hiddenStatus === 1) {
+                    statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/60">Hidden</span>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">Very Hidden</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="px-4 py-3 text-slate-500 whitespace-nowrap">${index + 1}</td>
+                    <td class="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(item.name)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">${statusBadge}</td>
+                    <td class="px-4 py-3 text-right font-semibold ${item.formulasRemoved > 0 ? 'text-emerald-600' : 'text-slate-400'} whitespace-nowrap">
+                        ${item.formulasRemoved.toLocaleString('id-ID')}
+                    </td>
+                    <td class="px-4 py-3 text-right font-semibold ${item.linksRemoved > 0 ? 'text-blue-600' : 'text-slate-400'} whitespace-nowrap">
+                        ${item.linksRemoved.toLocaleString('id-ID')}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Download File Excel Bersih
+        function downloadCleanedFile() {
+            if (!cleanedWorkbook) {
+                showAlert('error', 'Data Tidak Ditemukan', 'Silakan unggah ulang file Excel Anda.');
+                return;
+            }
+
+            try {
+                XLSX.writeFile(cleanedWorkbook, outputFileName, {
+                    bookType: 'xlsx',
+                    compression: true
+                });
+            } catch (err) {
+                console.error(err);
+                showAlert('error', 'Gagal Mengunduh File', 'Terjadi kesalahan saat membuat file unduhan: ' + err.message);
+            }
+        }
+
+        // Reset Aplikasi untuk Upload File Baru
+        function resetApp() {
+            cleanedWorkbook = null;
+            fileInput.value = '';
+            hideAlert();
+            processingSection.classList.add('hidden');
+            resultSection.classList.add('hidden');
+            uploadSection.classList.remove('hidden');
+            updateProgress(0, '');
+        }
+
+        // Helper keamanan XSS untuk nama sheet
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
