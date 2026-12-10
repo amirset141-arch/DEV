@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cek Regis Usulan Layout Approval HO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Cek Regis Usulan Layout HO</h1>
+          <p id="syncStatusText" class="text-xs text-slate-500 truncate">Menunggu sinkronisasi data...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnSyncLive" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.99] transition shadow-sm">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>Sync Live</span>
+        </button>
+
+        <label for="fileUploadInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>Upload .xlsx / .csv</span>
+        </label>
+        <input id="fileUploadInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+
+        <a href="https://docs.google.com/spreadsheets/d/13-jb9rbnXBfQKR148ZnGm4tUavENjq0uIo8HIJ85cEo/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Buka Sheet</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Notice / Fallback Banner -->
+    <div id="statusBanner" class="hidden rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <i id="statusBannerIcon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
+        <div>
+          <p id="statusBannerTitle" class="text-sm font-semibold"></p>
+          <p id="statusBannerDesc" class="text-xs mt-0.5 opacity-90"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnBannerUpload" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-current hover:opacity-90 transition">
+          Pilih File .xlsx / .csv
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Total Usulan</span>
+          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+        <p id="kpiTotalSub" class="text-xs text-slate-500 mt-1">Dari semua cabang</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">ACC / Diterima</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpiAcc" class="text-2xl font-bold text-emerald-600 mt-2">0</p>
+        <p id="kpiAccPct" class="text-xs text-slate-500 mt-1">0% dari hasil filter</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Proses / Note / P1.A</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpiProses" class="text-2xl font-bold text-amber-600 mt-2">0</p>
+        <p id="kpiProsesPct" class="text-xs text-slate-500 mt-1">Menunggu / revisi</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">NOK / Ditolak</span>
+          <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <p id="kpiNok" class="text-2xl font-bold text-rose-600 mt-2">0</p>
+        <p id="kpiNokPct" class="text-xs text-slate-500 mt-1">Perlu tindak lanjut</p>
+      </div>
+    </section>
+
+    <!-- Filter & Search Panel -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Filter Cepat:</span>
+          <button type="button" data-quick-cabang="" class="quick-cabang-btn px-2.5 py-1 text-xs font-medium rounded-full border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            Semua Cabang
+          </button>
+          <button type="button" data-quick-cabang="GRESIK" class="quick-cabang-btn px-2.5 py-1 text-xs font-medium rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+            GRESIK
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnToggleCharts" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+            <span>Grafik Ringkas</span>
+          </button>
+          <button id="btnCopyWaList" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copy WA</span>
+          </button>
+          <button id="btnExportXlsx" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            <span>Export .xlsx</span>
+          </button>
+          <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export .csv</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="lg:col-span-2">
+          <label for="searchInput" class="block text-xs font-medium text-slate-600 mb-1">Cari Kode / Nama Toko / Ulok / PIC</label>
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="Ketik kode toko, ulok, nama, drafter..." class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="filterCabang" class="block text-xs font-medium text-slate-600 mb-1">Cabang</label>
+          <select id="filterCabang" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua Cabang</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterProyek" class="block text-xs font-medium text-slate-600 mb-1">Proyek Usulan</label>
+          <select id="filterProyek" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua Proyek</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterStatusUsulan" class="block text-xs font-medium text-slate-600 mb-1">Status Usulan</label>
+          <select id="filterStatusUsulan" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua Status</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterStatusLayout" class="block text-xs font-medium text-slate-600 mb-1">Status Layout</label>
+          <select id="filterStatusLayout" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua Layout</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-1.5">
+            <span>Posisi:</span>
+            <select id="filterPosisi" class="px-2 py-1 rounded border border-slate-300 bg-white text-slate-700 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              <option value="">Semua</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span>Region:</span>
+            <select id="filterRegion" class="px-2 py-1 rounded border border-slate-300 bg-white text-slate-700 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              <option value="">Semua</option>
+            </select>
+          </div>
+        </div>
+        <button id="btnResetFilter" type="button" class="text-indigo-600 hover:text-indigo-800 font-medium inline-flex items-center gap-1">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Reset Filter</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Collapsible Charts Section -->
+    <section id="chartsSection" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <h2 class="text-sm font-semibold text-slate-800 mb-3">Distribusi Status Usulan</h2>
+        <div class="relative h-64">
+          <canvas id="chartStatusUsulan"></canvas>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <h2 class="text-sm font-semibold text-slate-800 mb-3">Distribusi Status Layout & Proyek</h2>
+        <div class="relative h-64">
+          <canvas id="chartStatusLayout"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+        <div class="text-xs sm:text-sm font-medium text-slate-700">
+          Menampilkan <span id="showingCount" class="font-bold text-slate-900">0</span> dari <span id="filteredTotalCount" class="font-bold text-slate-900">0</span> usulan
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label for="pageSizeSelect" class="text-slate-500">Baris:</label>
+          <select id="pageSizeSelect" class="px-2 py-1 rounded border border-slate-300 bg-white text-slate-700">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="250">250</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-scroll overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="kode">Kode Toko / Ulok</th>
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="nama">Nama Toko / Ulok</th>
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="cabang">Cabang</th>
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="proyek">Proyek / Tipe</th>
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="statusUsulan">Status Usulan</th>
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="posisi">Posisi & Ket.</th>
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="statusLayout">Layout & ACC HO</th>
+              <th class="px-4 py-3 cursor-pointer hover:text-slate-800 whitespace-nowrap" data-sort="tglUpdate">Tgl Update / Feedback</th>
+              <th class="px-4 py-3 text-right whitespace-nowrap">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100 text-sm">
+            <tr>
+              <td colspan="9" class="px-4 py-12 text-center text-slate-400">
+                <div class="flex flex-col items-center gap-2">
+                  <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-indigo-500"></i>
+                  <span>Memuat data dari Google Spreadsheet...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="px-4 py-3 border-t border-slate-200 flex items-center justify-between bg-slate-50/70 text-xs">
+        <button id="btnPrevPage" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+          Sebelumnya
+        </button>
+        <span id="pageInfo" class="font-medium text-slate-600">Halaman 1 / 1</span>
+        <button id="btnNextPage" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+          Berikutnya
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 bg-slate-50">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="modalKodeBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-md bg-indigo-100 text-indigo-800"></span>
+            <span id="modalProyekBadge" class="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-slate-200 text-slate-700"></span>
+          </div>
+          <h3 id="modalTitle" class="text-base sm:text-lg font-bold text-slate-900 mt-1.5 truncate">Detail Usulan</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="modalBody" class="p-5 overflow-y-auto space-y-5 text-sm">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+        <button id="btnModalCopyWa" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          <span>Copy WA Detail</span>
+        </button>
+        <button id="btnModalCloseFooter" type="button" class="px-4 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const SPREADSHEET_ID = '13-jb9rbnXBfQKR148ZnGm4tUavENjq0uIo8HIJ85cEo';
+    const SHEETS_TO_LOAD = {
+      dashboard: 'DASHBOARD',
+      fu: 'REGIST FU LAYOUT USULAN',
+      usulan: 'REGIST USULAN'
+    };
+
+    const state = {
+      rawDashboard: [],
+      rawFu: [],
+      rawUsulan: [],
+      records: [],
+      filtered: [],
+      currentPage: 1,
+      pageSize: 50,
+      sortBy: 'tglTerima',
+      sortDir: 'desc',
+      showCharts: false,
+      activeModalRecord: null,
+      charts: { usulan: null, layout: null }
+    };
+
+    // Safe localStorage helpers
+    function savePref(key, val) {
+      try { localStorage.setItem('cek_regis_' + key, val); } catch (e) {}
+    }
+    function loadPref(key) {
+      try { return localStorage.getItem('cek_regis_' + key) || ''; } catch (e) { return ''; }
+    }
+
+    // Toast notification (no alert/confirm)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeKey(str) {
+      return String(str || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    }
+
+    function cleanCell(val) {
+      if (val === null || val === undefined) return '';
+      return String(val).trim();
+    }
+
+    function isUrl(val) {
+      const s = cleanCell(val);
+      return s.startsWith('http://') || s.startsWith('https://');
+    }
+
+    // Banner helper
+    function setBanner(visible, type = 'info', title = '', desc = '') {
+      const banner = document.getElementById('statusBanner');
+      if (!visible) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const styles = {
+        info: 'bg-blue-50 border-blue-200 text-blue-800',
+        warning: 'bg-amber-50 border-amber-200 text-amber-800',
+        error: 'bg-rose-50 border-rose-200 text-rose-800'
+      };
+      banner.className = `rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${styles[type] || styles.info}`;
+      document.getElementById('statusBannerTitle').textContent = title;
+      document.getElementById('statusBannerDesc').textContent = desc;
+      banner.classList.remove('hidden');
+    }
+
+    // Parse Google Visualization JSON response into array of objects
+    function parseGvizTable(gvizData) {
+      if (!gvizData || !gvizData.table) return [];
+      const cols = (gvizData.table.cols || []).map((c, idx) => {
+        const lbl = cleanCell(c.label);
+        return lbl || `COL_${idx}`;
+      });
+      const rows = gvizData.table.rows || [];
+      return rows.map(r => {
+        const obj = {};
+        const cells = r.c || [];
+        cols.forEach((colName, i) => {
+          const cell = cells[i];
+          let val = '';
+          if (cell) {
+            val = (cell.f !== undefined && cell.f !== null) ? String(cell.f) : (cell.v !== undefined && cell.v !== null ? String(cell.v) : '');
+          }
+          if (!(colName in obj) || (!obj[colName] && val)) {
+            obj[colName] = val.trim();
+          }
+          obj[`__COL_${i}`] = val.trim();
+        });
+        return obj;
+      });
+    }
+
+    // JSONP loader for Google Sheets gviz/tq
+    function fetchGvizJsonp(sheetName, timeoutMs = 10000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'gvizCb_' + Math.random().toString(36).slice(2, 10);
+        const script = document.createElement('script');
+        let done = false;
+
+        const cleanup = () => {
+          done = true;
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
+        const timer = setTimeout(() => {
+          if (!done) {
+            cleanup();
+            reject(new Error(`Timeout memuat sheet "${sheetName}"`));
+          }
+        }, timeoutMs);
+
+        window[cbName] = (resp) => {
+          if (done) return;
+          clearTimeout(timer);
+          cleanup();
+          if (resp && resp.status === 'error') {
+            reject(new Error((resp.errors && resp.errors[0] && resp.errors[0].detailed_message) || 'Sheet tidak dapat diakses'));
+          } else {
+            resolve(parseGvizTable(resp));
+          }
+        };
+
+        script.onerror = () => {
+          if (done) return;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error(`Gagal terhubung ke Google Sheets (${sheetName})`));
+        };
+
+        const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=${encodeURIComponent(sheetName)}&tqx=out:json;responseHandler:${cbName}`;
+        script.src = url;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function syncLiveGoogleSheet() {
+      const statusText = document.getElementById('syncStatusText');
+      const btn = document.getElementById('btnSyncLive');
+      btn.disabled = true;
+      btn.classList.add('opacity-70');
+      statusText.textContent = 'Menyinkronkan data dari Google Sheets...';
+      setBanner(false);
+
+      try {
+        const [dashRows, fuRows, usulanRows] = await Promise.all([
+          fetchGvizJsonp(SHEETS_TO_LOAD.dashboard),
+          fetchGvizJsonp(SHEETS_TO_LOAD.fu).catch(() => []),
+          fetchGvizJsonp(SHEETS_TO_LOAD.usulan).catch(() => [])
+        ]);
+
+        if (!dashRows || dashRows.length === 0) {
+          throw new Error('Data DASHBOARD kosong atau sheet belum dibuka akses publiknya.');
+        }
+
+        state.rawDashboard = dashRows;
+        state.rawFu = fuRows;
+        state.rawUsulan = usulanRows;
+
+        buildCombinedRecords();
+        const nowStr = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+        statusText.textContent = `Live Sync berhasil • ${state.records.length} usulan • ${nowStr}`;
+        showToast(`Berhasil memuat ${state.records.length} data usulan`, 'success');
+      } catch (err) {
+        console.warn('Live sync error:', err);
+        statusText.textContent = 'Live Sync gagal — silakan upload file .xlsx / .csv';
+        setBanner(
+          true,
+          'warning',
+          'Tidak dapat mengakses Google Sheet secara langsung',
+          'Spreadsheet ini mungkin memerlukan login akun Google atau dibatasi aksesnya. Download spreadsheet sebagai .xlsx/.csv lalu unggah menggunakan tombol "Upload .xlsx / .csv".'
+        );
+        if (state.records.length === 0) {
+          document.getElementById('tableBody').innerHTML = `
+            <tr>
+              <td colspan="9" class="px-4 py-12 text-center text-slate-500">
+                <div class="flex flex-col items-center gap-2 max-w-md mx-auto">
+                  <i data-lucide="file-up" class="w-8 h-8 text-amber-500"></i>
+                  <p class="font-semibold text-slate-700">Belum ada data dimuat</p>
+                  <p class="text-xs text-slate-500">Klik <strong>Upload .xlsx / .csv</strong> di kanan atas untuk memuat file hasil download dari Google Sheet Regis Usulan.</p>
+                </div>
+              </td>
+            </tr>
+          `;
+          lucide.createIcons();
+        }
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-70');
+      }
+    }
+
+    // Handle manual .xlsx / .csv upload
+    function handleFileUpload(file) {
+      if (!file) return;
+      const statusText = document.getElementById('syncStatusText');
+      statusText.textContent = `Membaca file ${file.name}...`;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+
+          const readSheet = (nameHint) => {
+            const found = workbook.SheetNames.find(n => n.trim().toUpperCase() === nameHint.toUpperCase())
+              || workbook.SheetNames.find(n => n.trim().toUpperCase().includes(nameHint.toUpperCase()));
+            if (!found) return [];
+            const ws = workbook.Sheets[found];
+            return XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+          };
+
+          let dashRows = readSheet('DASHBOARD');
+          const fuRows = readSheet('REGIST FU LAYOUT USULAN');
+          const usulanRows = readSheet('REGIST USULAN');
+
+          if (dashRows.length === 0 && workbook.SheetNames.length > 0) {
+            const firstWs = workbook.Sheets[workbook.SheetNames[0]];
+            dashRows = XLSX.utils.sheet_to_json(firstWs, { defval: '', raw: false });
+          }
+
+          if (dashRows.length === 0) {
+            showToast('File kosong atau format sheet tidak dikenali.', 'error');
+            return;
+          }
+
+          state.rawDashboard = dashRows;
+          state.rawFu = fuRows;
+          state.rawUsulan = usulanRows;
+
+          buildCombinedRecords();
+          setBanner(false);
+          statusText.textContent = `File "${file.name}" dimuat • ${state.records.length} usulan`;
+          showToast(`Berhasil memuat ${state.records.length} baris dari ${file.name}`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Gagal membaca file: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function getField(row, candidates) {
+      if (!row) return '';
+      const keys = Object.keys(row);
+      for (const cand of candidates) {
+        if (row[cand] !== undefined && row[cand] !== '') return cleanCell(row[cand]);
+        const foundKey = keys.find(k => k.trim().toUpperCase() === cand.toUpperCase());
+        if (foundKey && row[foundKey] !== undefined && row[foundKey] !== '') {
+          return cleanCell(row[foundKey]);
+        }
+      }
+      return '';
+    }
+
+    function makeCompositeKey(kode, nama) {
+      return `${normalizeKey(kode)}||${normalizeKey(nama)}`;
+    }
+
+    function findPartialField(row, prefix) {
+      if (!row) return '';
+      const key = Object.keys(row).find(k => k.toUpperCase().includes(prefix.toUpperCase()));
+      return key ? cleanCell(row[key]) : '';
+    }
+
+    function buildCombinedRecords() {
+      const fuByKey = new Map();
+      const fuByNama = new Map();
+      state.rawFu.forEach(r => {
+        const kode = getField(r, ['KODE ULOK / KODE TOKO', 'KODE TOKO', 'KODE ULOK']);
+        const nama = getField(r, ['NAMA ULOK / NAMA TOKO', 'NAMA TOKO', 'NAMA ULOK']);
+        if (!kode && !nama) return;
+        fuByKey.set(makeCompositeKey(kode, nama), r);
+        if (nama) fuByNama.set(normalizeKey(nama), r);
+      });
+
+      const usulanByKey = new Map();
+      const usulanByKode = new Map();
+      state.rawUsulan.forEach(r => {
+        const kode = getField(r, ['KODE TOKO / KODE ULOK', 'KODE TOKO', 'KODE ULOK (Sesuai G-Sheet Toko NS)']);
+        const nama = getField(r, ['NAMA TOKO / NAMA ULOK', 'NAMA TOKO', 'NAMA ULOK']);
+        if (!kode && !nama) return;
+        usulanByKey.set(makeCompositeKey(kode, nama), r);
+        if (kode) usulanByKode.set(normalizeKey(kode), r);
+      });
+
+      const combined = [];
+      state.rawDashboard.forEach((row, idx) => {
+        const kode = getField(row, ['KODE TOKO / KODE ULOK', 'KODE ULOK / KODE TOKO', 'KODE TOKO']);
+        const nama = getField(row, ['NAMA TOKO / NAMA ULOK', 'NAMA ULOK / NAMA TOKO', 'NAMA TOKO']);
+        const cabang = getField(row, ['CABANG']);
+        if (!kode && !nama && !cabang) return;
+
+        const cKey = makeCompositeKey(kode, nama);
+        const fu = fuByKey.get(cKey) || fuByNama.get(normalizeKey(nama)) || null;
+        const usulan = usulanByKey.get(cKey) || usulanByKode.get(normalizeKey(kode)) || null;
+
+        combined.push({
+          id: idx + 1,
+          region: getField(row, ['REGION CABANG']),
+          cabang: cabang,
+          kode: kode,
+          nama: nama,
+          proyek: getField(row, ['PROYEK USULAN', 'PROYEK TOKO ATAS USULAN CABANG']),
+          tipeUsulan: getField(row, ['TIPE / KELAS TOKO USULAN']),
+          tipeRF: getField(row, ['TIPE TOKO (R/F)']),
+          statusUsulan: getField(row, ['STATUS USULAN']),
+          tglTerima: getField(row, ['TGL TERIMA USULAN', 'Timestamp']),
+          posisi: getField(row, ['UPD. POSISI']),
+          ketPosisi: getField(row, ['KET. UPD. POSISI']),
+          tglUpdate: getField(row, ['TGL. UPD. POSISI']),
+          statusAccHo: getField(row, ['STATUS ACC HO']),
+          tipeAccHo: getField(row, ['TIPE TOKO ACC HO']) || getField(fu, ['TIPE TOKO ACC HO']),
+          modulKopiAcc: getField(row, ['MODUL KOPI ACC HO']) || getField(fu, ['MODUL KOPI YANG DI ACC HO']),
+          keterangan: getField(row, ['KETERANGAN']),
+          statusLayout: getField(row, ['STATUS LAYOUT']) || getField(fu, ['STATUS USULAN LAYOUT (ACC / NOTE / NOK)']),
+          tglFeedback: getField(row, ['TGL FEEDBACK KE CABANG']) || getField(fu, ['TGL FEEDBACK KE CABANG']),
+          jenisNs: getField(row, ['JENIS USULAN (NS)']),
+          jenisUpgrade: getField(row, ['JENIS USULAN (UPGRADE)']),
+          picDrafter: getField(fu, ['PIC DRAFTER HO']),
+          dataTambahanFu: getField(fu, ['DATA TAMBAHAN (BILA ADA)']),
+          fileLayoutAccDwg: getField(fu, ['LAYOUT ACC - FILE DWG']),
+          fileLayoutAccPdf: getField(fu, ['LAYOUT ACC - FILE PDF']),
+          fileNoteNokPdf: getField(fu, ['UPLOAD DATA - NOTE HO / NOK HO (FILE PDF)']),
+          kondisiExisting: getField(usulan, ['KONDISI EXISTING ULOK']),
+          luasTanah: findPartialField(usulan, 'LUAS TANAH'),
+          lebarToko: findPartialField(usulan, 'UKURAN LEBAR TOKO'),
+          filePpac: getField(usulan, ['FILE PPAC (PDF)']),
+          fileSptilok: getField(usulan, ['FILE SPTILOK (PDF)']),
+          fileScreeningNs: getField(usulan, ['FILE SCREENING NS POINT / FRESH (PDF)']),
+          fileFotoUlok: getField(usulan, ['FILE FOTO-FOTO ULOK (PDF)']),
+          fileCadUsulan: getField(usulan, ['FILE CAD DWG LAYOUT']),
+          fileLayoutRsm: getField(usulan, ['FILE LAYOUT ACC RSM (PDF)']),
+          fileAnalisaSpd: getField(usulan, ['ANALISA SPD BEFORE - AFTER (PDF)']),
+          fileScreeningUpgrade: getField(usulan, ['DATA SCREENING UPGRADE (PDF)']),
+          fileKki: getField(usulan, ['DATA KKI (PDF)']),
+          filePendukung: getField(usulan, ['FILE PENDUKUNG LAINNYA (BILA DIPERLUKAN) - PDF', 'DATA PENDUKUNG LAINNYA (BILA DIPERLUKAN)'])
+        });
+      });
+
+      state.records = combined;
+      populateFilterDropdowns();
+      applyFilters();
+    }
+
+    function populateFilterDropdowns() {
+      const fillSelect = (id, values, defaultLabel) => {
+        const sel = document.getElementById(id);
+        const prev = sel.value;
+        const unique = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+        sel.innerHTML = `<option value="">${defaultLabel}</option>` +
+          unique.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        if (unique.includes(prev)) sel.value = prev;
+      };
+
+      fillSelect('filterCabang', state.records.map(r => r.cabang), 'Semua Cabang');
+      fillSelect('filterProyek', state.records.map(r => r.proyek), 'Semua Proyek');
+      fillSelect('filterStatusUsulan', state.records.map(r => r.statusUsulan), 'Semua Status');
+      fillSelect('filterStatusLayout', state.records.map(r => r.statusLayout), 'Semua Layout');
+      fillSelect('filterPosisi', state.records.map(r => r.posisi), 'Semua');
+      fillSelect('filterRegion', state.records.map(r => r.region), 'Semua');
+
+      const savedCabang = loadPref('cabang');
+      if (savedCabang) {
+        const sel = document.getElementById('filterCabang');
+        const match = [...sel.options].find(o => o.value.toUpperCase() === savedCabang.toUpperCase());
+        if (match) sel.value = match.value;
+      }
+      updateQuickCabangButtons();
+    }
+
+    function updateQuickCabangButtons() {
+      const current = document.getElementById('filterCabang').value.toUpperCase();
+      document.querySelectorAll('.quick-cabang-btn').forEach(btn => {
+        const target = btn.getAttribute('data-quick-cabang').toUpperCase();
+        const isActive = (target === '' && current === '') || (target !== '' && current.includes(target));
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('ring-indigo-500', isActive);
+      });
+    }
+
+    function applyFilters() {
+      const q = normalizeKey(document.getElementById('searchInput').value);
+      const fCabang = document.getElementById('filterCabang').value;
+      const fProyek = document.getElementById('filterProyek').value;
+      const fStatusUsulan = document.getElementById('filterStatusUsulan').value;
+      const fStatusLayout = document.getElementById('filterStatusLayout').value;
+      const fPosisi = document.getElementById('filterPosisi').value;
+      const fRegion = document.getElementById('filterRegion').value;
+
+      state.filtered = state.records.filter(r => {
+        if (fCabang && r.cabang !== fCabang) return false;
+        if (fProyek && r.proyek !== fProyek) return false;
+        if (fStatusUsulan && r.statusUsulan !== fStatusUsulan) return false;
+        if (fStatusLayout && r.statusLayout !== fStatusLayout) return false;
+        if (fPosisi && r.posisi !== fPosisi) return false;
+        if (fRegion && r.region !== fRegion) return false;
+        if (q) {
+          const hay = normalizeKey(`${r.kode} ${r.nama} ${r.cabang} ${r.picDrafter} ${r.keterangan} ${r.ketPosisi} ${r.statusUsulan}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      state.filtered.sort((a, b) => {
+        const va = String(a[state.sortBy] || '').toUpperCase();
+        const vb = String(b[state.sortBy] || '').toUpperCase();
+        if (va < vb) return state.sortDir === 'asc' ? -1 : 1;
+        if (va > vb) return state.sortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+
+      state.currentPage = 1;
+      updateKpis();
+      renderTable();
+      if (state.showCharts) renderCharts();
+    }
+
+    function classifyStatus(r) {
+      const su = normalizeKey(r.statusUsulan);
+      const sl = normalizeKey(r.statusLayout);
+      if (su.includes('DITOLAK') || su.includes('NOK') || sl === 'NOK' || sl.includes('NOK')) return 'nok';
+      if (su.includes('DITERIMA') || sl === 'ACC' || normalizeKey(r.statusAccHo) === 'SUDAH') return 'acc';
+      return 'proses';
+    }
+
+    function updateKpis() {
+      const total = state.filtered.length;
+      let acc = 0, proses = 0, nok = 0;
+      state.filtered.forEach(r => {
+        const cls = classifyStatus(r);
+        if (cls === 'acc') acc++;
+        else if (cls === 'nok') nok++;
+        else proses++;
+      });
+
+      const pct = (n) => total > 0 ? ((n / total) * 100).toFixed(1) + '%' : '0%';
+      document.getElementById('kpiTotal').textContent = total.toLocaleString('id-ID');
+      const cabangVal = document.getElementById('filterCabang').value;
+      document.getElementById('kpiTotalSub').textContent = cabangVal ? `Cabang ${cabangVal}` : 'Dari semua cabang';
+
+      document.getElementById('kpiAcc').textContent = acc.toLocaleString('id-ID');
+      document.getElementById('kpiAccPct').textContent = `${pct(acc)} dari hasil filter`;
+
+      document.getElementById('kpiProses').textContent = proses.toLocaleString('id-ID');
+      document.getElementById('kpiProsesPct').textContent = `${pct(proses)} menunggu / revisi`;
+
+      document.getElementById('kpiNok').textContent = nok.toLocaleString('id-ID');
+      document.getElementById('kpiNokPct').textContent = `${pct(nok)} perlu tindak lanjut`;
+    }
+
+    function badgeHtml(text, variant = 'neutral') {
+      if (!text || text === '-') return '<span class="text-slate-400 text-xs">-</span>';
+      const classes = {
+        green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        red: 'bg-rose-50 text-rose-700 border-rose-200',
+        amber: 'bg-amber-50 text-amber-700 border-amber-200',
+        blue: 'bg-blue-50 text-blue-700 border-blue-200',
+        neutral: 'bg-slate-100 text-slate-700 border-slate-200'
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${classes[variant] || classes.neutral}">${escapeHtml(text)}</span>`;
+    }
+
+    function getStatusUsulanBadge(val) {
+      const v = normalizeKey(val);
+      if (!v || v === '-') return badgeHtml('-');
+      if (v.includes('DITERIMA') || v.includes('ACC')) return badgeHtml(val, 'green');
+      if (v.includes('DITOLAK') || v.includes('NOK') || v.includes('BATAL')) return badgeHtml(val, 'red');
+      if (v.includes('P1') || v.includes('BAHAN') || v.includes('REVISI')) return badgeHtml(val, 'amber');
+      return badgeHtml(val, 'blue');
+    }
+
+    function getStatusLayoutBadge(val) {
+      const v = normalizeKey(val);
+      if (!v || v === '-') return badgeHtml('-');
+      if (v === 'ACC') return badgeHtml(val, 'green');
+      if (v.includes('NOK')) return badgeHtml(val, 'red');
+      if (v.includes('NOTE')) return badgeHtml(val, 'amber');
+      return badgeHtml(val, 'neutral');
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tableBody');
+      const total = state.filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+
+      const start = (state.currentPage - 1) * state.pageSize;
+      const slice = state.filtered.slice(start, start + state.pageSize);
+
+      document.getElementById('showingCount').textContent = slice.length;
+      document.getElementById('filteredTotalCount').textContent = total;
+      document.getElementById('pageInfo').textContent = `Halaman ${state.currentPage} / ${totalPages}`;
+      document.getElementById('btnPrevPage').disabled = state.currentPage <= 1;
+      document.getElementById('btnNextPage').disabled = state.currentPage >= totalPages;
+
+      if (slice.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="px-4 py-10 text-center text-slate-500">
+              Tidak ada data usulan yang cocok dengan filter saat ini.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = slice.map(r => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="px-4 py-3 font-mono text-xs font-semibold text-indigo-700 whitespace-nowrap">${escapeHtml(r.kode || '-')}</td>
+          <td class="px-4 py-3">
+            <div class="font-medium text-slate-900 text-xs sm:text-sm">${escapeHtml(r.nama || '-')}</div>
+            ${r.picDrafter ? `<div class="text-[11px] text-slate-500 mt-0.5">Drafter: ${escapeHtml(r.picDrafter)}</div>` : ''}
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <div class="text-xs font-medium text-slate-800">${escapeHtml(r.cabang || '-')}</div>
+            ${r.region ? `<div class="text-[11px] text-slate-400">Reg ${escapeHtml(r.region)}</div>` : ''}
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <div class="text-xs font-medium text-slate-800">${escapeHtml(r.proyek || '-')}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(r.tipeUsulan || '-')} ${r.tipeRF ? `(${escapeHtml(r.tipeRF)})` : ''}</div>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">${getStatusUsulanBadge(r.statusUsulan)}</td>
+          <td class="px-4 py-3">
+            <div class="text-xs font-medium text-slate-800">${escapeHtml(r.posisi || '-')}</div>
+            ${r.ketPosisi ? `<div class="text-[11px] text-slate-500">${escapeHtml(r.ketPosisi)}</div>` : ''}
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <div class="flex flex-col items-start gap-1">
+              ${getStatusLayoutBadge(r.statusLayout)}
+              ${r.statusAccHo ? `<span class="text-[11px] text-slate-500">ACC HO: ${escapeHtml(r.statusAccHo)}</span>` : ''}
+            </div>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600">
+            <div>Upd: ${escapeHtml(r.tglUpdate || '-')}</div>
+            ${r.tglFeedback && r.tglFeedback !== '-' ? `<div class="text-[11px] text-slate-400">FB: ${escapeHtml(r.tglFeedback)}</div>` : ''}
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" data-action="detail" data-id="${r.id}" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                Detail
+              </button>
+              <button type="button" data-action="copywa" data-id="${r.id}" title="Copy WA" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderCharts() {
+      const countBy = (arr, keyFn) => {
+        const map = {};
+        arr.forEach(item => {
+          const k = keyFn(item) || '(Kosong)';
+          map[k] = (map[k] || 0) + 1;
+        });
+        return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      };
+
+      const usulanEntries = countBy(state.filtered, r => r.statusUsulan);
+      const layoutEntries = countBy(state.filtered, r => r.statusLayout);
+
+      if (state.charts.usulan) state.charts.usulan.destroy();
+      if (state.charts.layout) state.charts.layout.destroy();
+
+      const ctx1 = document.getElementById('chartStatusUsulan').getContext('2d');
+      state.charts.usulan = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: usulanEntries.map(e => e[0]),
+          datasets: [{
+            label: 'Jumlah Usulan',
+            data: usulanEntries.map(e => e[1]),
+            backgroundColor: '#4f46e5',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+
+      const ctx2 = document.getElementById('chartStatusLayout').getContext('2d');
+      state.charts.layout = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: layoutEntries.map(e => e[0]),
+          datasets: [{
+            data: layoutEntries.map(e => e[1]),
+            backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#6366f1', '#64748b', '#0ea5e9', '#ec4899', '#8b5cf6']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+    }
+
+    function openDetailModal(id) {
+      const r = state.records.find(x => x.id === id);
+      if (!r) return;
+      state.activeModalRecord = r;
+
+      document.getElementById('modalKodeBadge').textContent = r.kode || '-';
+      document.getElementById('modalProyekBadge').textContent = r.proyek || '-';
+      document.getElementById('modalTitle').textContent = r.nama || 'Detail Usulan';
+      document.getElementById('modalSubtitle').textContent = `Cabang ${r.cabang || '-'} (Region ${r.region || '-'}) • Tgl Terima: ${r.tglTerima || '-'}`;
+
+      const links = [
+        { label: 'Layout ACC (PDF)', url: r.fileLayoutAccPdf, primary: true },
+        { label: 'Layout ACC (DWG)', url: r.fileLayoutAccDwg, primary: true },
+        { label: 'Note / NOK HO (PDF)', url: r.fileNoteNokPdf, primary: true },
+        { label: 'File Layout ACC RSM (PDF)', url: r.fileLayoutRsm },
+        { label: 'File CAD DWG Usulan', url: r.fileCadUsulan },
+        { label: 'File PPAC (PDF)', url: r.filePpac },
+        { label: 'File SPTILOK (PDF)', url: r.fileSptilok },
+        { label: 'Screening NS / Fresh (PDF)', url: r.fileScreeningNs },
+        { label: 'Foto-Foto Ulok (PDF)', url: r.fileFotoUlok },
+        { label: 'Analisa SPD Before-After', url: r.fileAnalisaSpd },
+        { label: 'Screening Upgrade (PDF)', url: r.fileScreeningUpgrade },
+        { label: 'Data KKI (PDF)', url: r.fileKki },
+        { label: 'Dokumen Pendukung', url: r.filePendukung }
+      ].filter(l => isUrl(l.url));
+
+      const infoRow = (label, val) => `
+        <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+          <div class="text-[11px] text-slate-500">${label}</div>
+          <div class="font-medium text-slate-900 mt-0.5 break-words">${escapeHtml(val || '-')}</div>
+        </div>
+      `;
+
+      document.getElementById('modalBody').innerHTML = `
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Status & Approval HO</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            ${infoRow('Status Usulan', r.statusUsulan)}
+            ${infoRow('Posisi / Ket. Posisi', `${r.posisi || '-'} ${r.ketPosisi ? '(' + r.ketPosisi + ')' : ''}`)}
+            ${infoRow('Tgl Update Posisi', r.tglUpdate)}
+            ${infoRow('Status Layout', r.statusLayout)}
+            ${infoRow('Status ACC HO', r.statusAccHo)}
+            ${infoRow('Tgl Feedback Cabang', r.tglFeedback)}
+            ${infoRow('Tipe Toko ACC HO', r.tipeAccHo)}
+            ${infoRow('Modul Kopi ACC HO', r.modulKopiAcc)}
+            ${infoRow('PIC Drafter HO', r.picDrafter)}
+          </div>
+          ${r.keterangan || r.dataTambahanFu ? `
+            <div class="mt-2.5 bg-amber-50/70 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
+              <span class="font-semibold">Keterangan / Catatan:</span> ${escapeHtml(r.keterangan || r.dataTambahanFu)}
+            </div>
+          ` : ''}
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Spesifikasi Usulan Cabang</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            ${infoRow('Tipe / Kelas Usulan', `${r.tipeUsulan || '-'} (${r.tipeRF || '-'})`)}
+            ${infoRow('Kondisi Existing Ulok', r.kondisiExisting)}
+            ${infoRow('Luas Tanah / Lebar', `${r.luasTanah || '-'} m² / ${r.lebarToko || '-'} m`)}
+            ${r.jenisNs ? infoRow('Jenis Usulan (NS)', r.jenisNs) : ''}
+            ${r.jenisUpgrade ? infoRow('Jenis Usulan (Upgrade)', r.jenisUpgrade) : ''}
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Lampiran File Google Drive (${links.length})</h4>
+          ${links.length > 0 ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${links.map(l => `
+                <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer"
+                   class="flex items-center justify-between px-3 py-2 rounded-lg border text-xs font-medium transition ${l.primary ? 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                  <span class="truncate pr-2">${escapeHtml(l.label)}</span>
+                  <i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i>
+                </a>
+              `).join('')}
+            </div>
+          ` : '<p class="text-xs text-slate-400 italic">Tidak ada tautan lampiran file yang ditemukan.</p>'}
+        </div>
+      `;
+
+      document.getElementById('detailModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      state.activeModalRecord = null;
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        showToast('Teks WA berhasil disalin ke clipboard!', 'success');
+      } catch (e) {
+        showToast('Gagal menyalin teks ke clipboard.', 'error');
+      }
+    }
+
+    function formatSingleWa(r) {
+      return [
+        `*CEK REGIS USULAN LAYOUT HO*`,
+        `Cabang: ${r.cabang || '-'} (Reg ${r.region || '-'})`,
+        `Kode: ${r.kode || '-'}`,
+        `Nama: ${r.nama || '-'}`,
+        `Proyek: ${r.proyek || '-'} (${r.tipeUsulan || '-'})`,
+        `Status Usulan: *${r.statusUsulan || '-'}*`,
+        `Posisi: ${r.posisi || '-'}${r.ketPosisi ? ' - ' + r.ketPosisi : ''} (${r.tglUpdate || '-'})`,
+        `Status Layout: *${r.statusLayout || '-'}* | ACC HO: ${r.statusAccHo || '-'}`,
+        r.picDrafter ? `PIC Drafter: ${r.picDrafter}` : '',
+        r.tglFeedback && r.tglFeedback !== '-' ? `Tgl Feedback: ${r.tglFeedback}` : '',
+        r.keterangan ? `Ket: ${r.keterangan}` : ''
+      ].filter(Boolean).join('\n');
+    }
+
+    function copyFilteredWa() {
+      if (state.filtered.length === 0) {
+        showToast('Tidak ada data untuk disalin.', 'error');
+        return;
+      }
+      const cabangLbl = document.getElementById('filterCabang').value || 'Semua Cabang';
+      const limit = Math.min(state.filtered.length, 30);
+      const lines = [
+        `*REKAP REGIS USULAN LAYOUT HO (${cabangLbl})*`,
+        `Total: ${state.filtered.length} usulan`,
+        ''
+      ];
+      state.filtered.slice(0, limit).forEach((r, i) => {
+        lines.push(`${i + 1}. *${r.kode || '-'}* - ${r.nama || '-'} (${r.proyek || '-'})`);
+        lines.push(`   Status: ${r.statusUsulan || '-'} | Layout: ${r.statusLayout || '-'} | Posisi: ${r.posisi || '-'}`);
+      });
+      if (state.filtered.length > limit) {
+        lines.push(`\n...dan ${state.filtered.length - limit} usulan lainnya.`);
+      }
+      copyToClipboard(lines.join('\n'));
+    }
+
+    function exportXlsx() {
+      if (state.filtered.length === 0) {
+        showToast('Tidak ada data untuk diekspor.', 'error');
+        return;
+      }
+      const rows = state.filtered.map(r => ({
+        'REGION CABANG': r.region,
+        'CABANG': r.cabang,
+        'KODE TOKO / KODE ULOK': r.kode,
+        'NAMA TOKO / NAMA ULOK': r.nama,
+        'PROYEK USULAN': r.proyek,
+        'TIPE / KELAS TOKO USULAN': r.tipeUsulan,
+        'TIPE TOKO (R/F)': r.tipeRF,
+        'STATUS USULAN': r.statusUsulan,
+        'TGL TERIMA USULAN': r.tglTerima,
+        'UPD. POSISI': r.posisi,
+        'KET. UPD. POSISI': r.ketPosisi,
+        'TGL. UPD. POSISI': r.tglUpdate,
+        'STATUS ACC HO': r.statusAccHo,
+        'TIPE TOKO ACC HO': r.tipeAccHo,
+        'MODUL KOPI ACC HO': r.modulKopiAcc,
+        'STATUS LAYOUT': r.statusLayout,
+        'TGL FEEDBACK KE CABANG': r.tglFeedback,
+        'PIC DRAFTER HO': r.picDrafter,
+        'KETERANGAN': r.keterangan
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'HASIL_CEK_REGIS');
+      XLSX.writeFile(wb, `Cek_Regis_Usulan_Layout_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast('File .xlsx berhasil diunduh.', 'success');
+    }
+
+    function exportCsv() {
+      if (state.filtered.length === 0) {
+        showToast('Tidak ada data untuk diekspor.', 'error');
+        return;
+      }
+      const headers = [
+        'REGION CABANG', 'CABANG', 'KODE TOKO / KODE ULOK', 'NAMA TOKO / NAMA ULOK',
+        'PROYEK USULAN', 'TIPE / KELAS TOKO USULAN', 'STATUS USULAN', 'UPD. POSISI',
+        'KET. UPD. POSISI', 'TGL. UPD. POSISI', 'STATUS ACC HO', 'STATUS LAYOUT',
+        'TGL FEEDBACK KE CABANG', 'PIC DRAFTER HO', 'KETERANGAN'
+      ];
+      const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [headers.map(csvEscape).join(',')];
+      state.filtered.forEach(r => {
+        lines.push([
+          r.region, r.cabang, r.kode, r.nama, r.proyek, r.tipeUsulan,
+          r.statusUsulan, r.posisi, r.ketPosisi, r.tglUpdate, r.statusAccHo,
+          r.statusLayout, r.tglFeedback, r.picDrafter, r.keterangan
+        ].map(csvEscape).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Cek_Regis_Usulan_Layout_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('File .csv berhasil diunduh.', 'success');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+
+      document.getElementById('btnSyncLive').addEventListener('click', syncLiveGoogleSheet);
+      document.getElementById('fileUploadInput').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleFileUpload(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+      document.getElementById('btnBannerUpload').addEventListener('click', () => {
+        document.getElementById('fileUploadInput').click();
+      });
+
+      ['searchInput', 'filterCabang', 'filterProyek', 'filterStatusUsulan', 'filterStatusLayout', 'filterPosisi', 'filterRegion'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener(id === 'searchInput' ? 'input' : 'change', () => {
+          if (id === 'filterCabang') {
+            savePref('cabang', el.value);
+            updateQuickCabangButtons();
+          }
+          applyFilters();
+        });
+      });
+
+      document.querySelectorAll('.quick-cabang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-quick-cabang');
+          const sel = document.getElementById('filterCabang');
+          if (!target) {
+            sel.value = '';
+          } else {
+            const match = [...sel.options].find(o => o.value.toUpperCase().includes(target.toUpperCase()));
+            if (match) sel.value = match.value;
+            else showToast(`Cabang "${target}" belum ditemukan di data yang dimuat.`, 'info');
+          }
+          savePref('cabang', sel.value);
+          updateQuickCabangButtons();
+          applyFilters();
+        });
+      });
+
+      document.getElementById('btnResetFilter').addEventListener('click', () => {
+        document.getElementById('searchInput').value = '';
+        ['filterCabang', 'filterProyek', 'filterStatusUsulan', 'filterStatusLayout', 'filterPosisi', 'filterRegion'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        savePref('cabang', '');
+        updateQuickCabangButtons();
+        applyFilters();
+      });
+
+      document.getElementById('btnToggleCharts').addEventListener('click', () => {
+        state.showCharts = !state.showCharts;
+        const sec = document.getElementById('chartsSection');
+        sec.classList.toggle('hidden', !state.showCharts);
+        if (state.showCharts) renderCharts();
+      });
+
+      document.getElementById('btnCopyWaList').addEventListener('click', copyFilteredWa);
+      document.getElementById('btnExportXlsx').addEventListener('click', exportXlsx);
+      document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+
+      document.getElementById('pageSizeSelect').addEventListener('change', (e) => {
+        state.pageSize = parseInt(e.target.value, 10) || 50;
+        state.currentPage = 1;
+        renderTable();
+      });
+      document.getElementById('btnPrevPage').addEventListener('click', () => {
+        if (state.currentPage > 1) { state.currentPage--; renderTable(); }
+      });
+      document.getElementById('btnNextPage').addEventListener('click', () => {
+        const totalPages = Math.max(1, Math.ceil(state.filtered.length / state.pageSize));
+        if (state.currentPage < totalPages) { state.currentPage++; renderTable(); }
+      });
+
+      document.querySelectorAll('th[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+          const col = th.getAttribute('data-sort');
+          if (state.sortBy === col) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          else { state.sortBy = col; state.sortDir = 'asc'; }
+          applyFilters();
+        });
+      });
+
+      document.getElementById('tableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        const action = btn.getAttribute('data-action');
+        if (action === 'detail') openDetailModal(id);
+        else if (action === 'copywa') {
+          const r = state.records.find(x => x.id === id);
+          if (r) copyToClipboard(formatSingleWa(r));
+        }
+      });
+
+      document.getElementById('btnCloseModal').addEventListener('click', closeDetailModal);
+      document.getElementById('btnModalCloseFooter').addEventListener('click', closeDetailModal);
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'detailModal') closeDetailModal();
+      });
+      document.getElementById('btnModalCopyWa').addEventListener('click', () => {
+        if (state.activeModalRecord) copyToClipboard(formatSingleWa(state.activeModalRecord));
+      });
+
+      syncLiveGoogleSheet();
+    });
+  </script>
+</body>
+</html>
