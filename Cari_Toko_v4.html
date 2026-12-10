@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pencarian Data Toko - Sheet GRS</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --error: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .status-bar {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-ok { color: var(--success); font-weight: 500; }
+    .status-err { color: var(--error); font-weight: 500; }
+    .status-loading { color: var(--primary); font-weight: 500; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .controls input, .controls select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: white;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .controls input:focus, .controls select:focus {
+      border-color: var(--primary);
+    }
+
+    .table-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      max-height: 65vh;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+
+    thead {
+      background-color: #f1f5f9;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    tbody tr:hover {
+      background-color: #f8fafc;
+    }
+
+    tbody tr.data-row {
+      cursor: pointer;
+    }
+
+    tbody tr.data-row.active {
+      background-color: #eff6ff;
+    }
+
+    .detail-row td {
+      background-color: #f8fafc;
+      padding: 16px;
+      white-space: normal;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .detail-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .detail-value {
+      font-size: 0.85rem;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pagination-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pagination button {
+      background-color: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .pagination button:hover:not(:disabled) {
+      background-color: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    .pagination button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <header>
+    <h1>Pencarian Data Toko (Sheet: GRS)</h1>
+    <p>Cari data toko secara cepat berdasarkan filter atau kata kunci.</p>
+    <div id="statusMsg" class="status-bar"></div>
+  </header>
+
+  <!-- Card Pencarian & Filter -->
+  <div class="card">
+    <div class="section-title">Pencarian & Filter</div>
+    <div class="controls">
+      <input 
+        type="text" 
+        id="searchInput" 
+        placeholder="Cari Kode Toko, Nama, AS, AM, Kota, Kecamatan..." 
+        oninput="filterData()"
+      >
+      <select id="filterAS" onchange="filterData()">
+        <option value="">Semua AS</option>
+      </select>
+      <select id="filterAM" onchange="filterData()">
+        <option value="">Semua AM</option>
+      </select>
+      <select id="filterWilayah" onchange="filterData()">
+        <option value="">Semua Wilayah</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Card Hasil Tabel -->
+  <div class="card">
+    <div class="table-info">
+      <span id="resultCount">Menampilkan 0 data</span>
+      <span>Sheet target: <strong>GRS</strong></span>
+    </div>
+    <div class="table-wrapper">
+      <table>
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody">
+          <tr>
+            <td class="empty-state">Memuat data...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="paginationContainer" class="pagination" style="display: none;">
+      <span id="pageInfo">Halaman 1 dari 1</span>
+      <div class="pagination-controls">
+        <button id="prevBtn" onclick="changePage(-1)">Sebelumnya</button>
+        <button id="nextBtn" onclick="changePage(1)">Selanjutnya</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // PENGATURAN ADMIN: Ganti ID Google Sheet di bawah ini jika ada pembaruan bulanan
+  const SHEET_ID = "1w0FYVKGoJTpFkANk_7ASWz6WGQ1D5vADcy4Z0jInw38";
+  const SHEET_NAME = "GRS";
+
+  let headers = [];
+  let allRows = [];
+  let filteredRows = [];
+  let currentDisplayRows = [];
+  let currentPage = 1;
+  const rowsPerPage = 10;
+
+  // Inisialisasi saat halaman dibuka
+  window.addEventListener("DOMContentLoaded", () => {
+    loadSheetData();
+  });
+
+  // Menampilkan status proses pada status bar
+  function setStatus(message, type) {
+    const el = document.getElementById("statusMsg");
+    el.textContent = message;
+    el.className = "status-bar " + (type === "ok" ? "status-ok" : type === "err" ? "status-err" : "status-loading");
+  }
+
+  // Mengambil data dari Google Sheets menggunakan metode JSONP (aman untuk file:///)
+  function loadSheetData() {
+    setStatus("Sedang mengambil data dari sheet GRS...", "loading");
+
+    // Hapus script JSONP sebelumnya jika ada
+    const oldScript = document.getElementById("gvizScript");
+    if (oldScript) oldScript.remove();
+
+    const script = document.createElement("script");
+    script.id = "gvizScript";
+    script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:handleSheetResponse&sheet=${encodeURIComponent(SHEET_NAME)}`;
+    
+    script.onerror = function() {
+      setStatus("Gagal memuat data. Periksa koneksi internet, ID Sheet, atau izin akses.", "err");
+      document.getElementById("tableBody").innerHTML = `<tr><td class="empty-state">Tidak dapat memuat data.</td></tr>`;
+    };
+
+    document.body.appendChild(script);
+  }
+
+  // Callback yang dipanggil otomatis oleh respons JSONP Google Sheets
+  window.handleSheetResponse = function(data) {
+    try {
+      if (data.status === "error") {
+        throw new Error(data.errors?.[0]?.detailed_message || "Sheet 'GRS' tidak ditemukan.");
+      }
+
+      headers = data.table.cols.map(col => col.label || col.id || "");
+      allRows = data.table.rows.map(row => {
+        return row.c.map(cell => (cell && cell.v !== null && cell.v !== undefined) ? String(cell.v) : "");
+      });
+
+      populateFilters();
+      filterData();
+      setStatus(`Berhasil memuat ${allRows.length} baris data dari sheet "${SHEET_NAME}".`, "ok");
+    } catch (err) {
+      console.error(err);
+      setStatus("Gagal memproses data. Pastikan nama tab adalah 'GRS'.", "err");
+      document.getElementById("tableBody").innerHTML = `<tr><td class="empty-state">Tidak dapat memuat data.</td></tr>`;
+    }
+  };
+
+  // Mengisi opsi dropdown filter secara dinamis dari data
+  function populateFilters() {
+    const asIdx = headers.findIndex(h => h.trim().toUpperCase() === "AS");
+    const amIdx = headers.findIndex(h => h.trim().toUpperCase() === "AM");
+    const wilIdx = headers.findIndex(h => h.trim().toUpperCase() === "WILAYAH1");
+
+    fillSelect("filterAS", asIdx, "Semua AS");
+    fillSelect("filterAM", amIdx, "Semua AM");
+    fillSelect("filterWilayah", wilIdx, "Semua Wilayah");
+  }
+
+  function fillSelect(selectId, colIdx, defaultText) {
+    const select = document.getElementById(selectId);
+    select.innerHTML = `<option value="">${defaultText}</option>`;
+    if (colIdx === -1) return;
+
+    const uniqueValues = [...new Set(allRows.map(r => r[colIdx]?.trim()).filter(v => v && v !== "#REF!"))].sort();
+    uniqueValues.forEach(val => {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = val;
+      select.appendChild(opt);
+    });
+  }
+
+  // Menyaring data berdasarkan kata kunci dan dropdown filter
+  function filterData() {
+    const query = document.getElementById("searchInput").value.toLowerCase().trim();
+    const filterAS = document.getElementById("filterAS").value;
+    const filterAM = document.getElementById("filterAM").value;
+    const filterWil = document.getElementById("filterWilayah").value;
+
+    const asIdx = headers.findIndex(h => h.trim().toUpperCase() === "AS");
+    const amIdx = headers.findIndex(h => h.trim().toUpperCase() === "AM");
+    const wilIdx = headers.findIndex(h => h.trim().toUpperCase() === "WILAYAH1");
+
+    const filtered = allRows.filter(row => {
+      if (filterAS && asIdx !== -1 && row[asIdx]?.trim() !== filterAS) return false;
+      if (filterAM && amIdx !== -1 && row[amIdx]?.trim() !== filterAM) return false;
+      if (filterWil && wilIdx !== -1 && row[wilIdx]?.trim() !== filterWil) return false;
+
+      if (!query) return true;
+      return row.some(cell => cell.toLowerCase().includes(query));
+    });
+
+    filteredRows = filtered;
+    currentPage = 1;
+    renderTable(filteredRows);
+  }
+
+  function renderTable(rows) {
+    const thead = document.getElementById("tableHead");
+    const tbody = document.getElementById("tableBody");
+    const countEl = document.getElementById("resultCount");
+    const paginationEl = document.getElementById("paginationContainer");
+
+    countEl.textContent = `Menampilkan ${rows.length} dari ${allRows.length} data`;
+    thead.innerHTML = "<tr>" + headers.map(h => `<th>${escapeHtml(h)}</th>`).join("") + "</tr>";
+
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${headers.length || 1}" class="empty-state">Tidak ada data yang cocok dengan pencarian Anda.</td></tr>`;
+      paginationEl.style.display = "none";
+      return;
+    }
+
+    const totalPages = Math.ceil(rows.length / rowsPerPage);
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIdx = (currentPage - 1) * rowsPerPage;
+    const endIdx = startIdx + rowsPerPage;
+    currentDisplayRows = rows.slice(startIdx, endIdx);
+
+    tbody.innerHTML = currentDisplayRows.map((row, idx) => {
+      return `<tr class="data-row" onclick="toggleDetail(this, ${idx})">` + row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("") + "</tr>";
+    }).join("");
+
+    renderPagination(totalPages);
+  }
+
+  function renderPagination(totalPages) {
+    const paginationEl = document.getElementById("paginationContainer");
+    const pageInfoEl = document.getElementById("pageInfo");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    paginationEl.style.display = "flex";
+    pageInfoEl.textContent = `Halaman ${currentPage} dari ${totalPages}`;
+    prevBtn.disabled = currentPage <= 1;
+    nextBtn.disabled = currentPage >= totalPages;
+  }
+
+  function changePage(delta) {
+    currentPage += delta;
+    renderTable(filteredRows);
+  }
+
+  // Menampilkan atau menyembunyikan detail toko di bawah baris yang diklik
+  function toggleDetail(tr, idx) {
+    const nextRow = tr.nextElementSibling;
+    if (nextRow && nextRow.classList.contains("detail-row")) {
+      nextRow.remove();
+      tr.classList.remove("active");
+      return;
+    }
+
+    const row = currentDisplayRows[idx];
+    if (!row) return;
+
+    const detailTr = document.createElement("tr");
+    detailTr.className = "detail-row";
+
+    const itemsHtml = headers.map((header, i) => {
+      const label = header.trim() || `Kolom ${i + 1}`;
+      const value = row[i] && row[i].trim() !== "" ? row[i] : "-";
+      return `
+        <div class="detail-item">
+          <span class="detail-label">${escapeHtml(label)}</span>
+          <span class="detail-value">${escapeHtml(value)}</span>
+        </div>
+      `;
+    }).join("");
+
+    detailTr.innerHTML = `<td colspan="${headers.length || 1}"><div class="detail-grid">${itemsHtml}</div></td>`;
+    tr.after(detailTr);
+    tr.classList.add("active");
+  }
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+</script>
+
+</body>
+</html>
