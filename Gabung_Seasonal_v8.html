@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penggabung CSV &amp; Excel Detail per Toko per Item (ZIP, CSV &amp; XLSX — Maks 50 File)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-md"></div>
+
+  <!-- Column Picker Modal -->
+  <div id="colModal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">Pilih Kolom Preview</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Centang kolom yang ingin ditampilkan di tabel preview</p>
+        </div>
+        <button id="closeColModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap gap-2 bg-slate-50">
+        <button id="selectCompactColsBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100">Preset Toko &amp; Item</button>
+        <button id="selectAllColsBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">Pilih Semua</button>
+        <button id="clearColsBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">Reset Minimal</button>
+      </div>
+      <div id="colCheckboxGrid" class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs"></div>
+      <div class="px-5 py-3 border-t border-slate-200 flex justify-end gap-2 bg-slate-50 rounded-b-2xl">
+        <button id="applyColsBtn" class="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Terapkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Wrapper -->
+  <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Header -->
+    <header class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="store" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900">Penggabung Detail per Toko per Item (ZIP, CSV &amp; XLSX)</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Unggah hingga <strong>50 file</strong> <code>.zip</code>, <code>.csv</code>, atau <code>.xlsx</code> sekaligus — otomatis cek konsistensi kolom dan gabungkan tanpa membebani memori.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="exportDelimiter" class="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="|">Pemisah: Pipe ( | ) — Asli</option>
+          <option value=";">Pemisah: Titik Koma ( ; ) — Excel ID</option>
+          <option value=",">Pemisah: Koma ( , ) — CSV Standar</option>
+        </select>
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 bg-slate-100 px-2.5 py-2 rounded-lg cursor-pointer select-none">
+          <input id="includeSourceColExport" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+          <span>Sertakan kolom <code>source_file</code></span>
+        </label>
+        <button id="downloadFilteredBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition disabled:opacity-40" disabled>
+          <i data-lucide="filter" class="w-4 h-4"></i>
+          <span>CSV (Sesuai Filter)</span>
+        </button>
+        <button id="downloadExcelBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition disabled:opacity-40" disabled>
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Excel (.xlsx) Filter</span>
+        </button>
+        <button id="downloadAllCsvBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition disabled:opacity-40" disabled>
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>CSV (Semua)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Structure Mismatch Alert Banner -->
+    <div id="structureAlert" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-xs">
+      <div class="flex items-start gap-3">
+        <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-bold text-amber-900">Perhatian: Ditemukan Perbedaan Struktur Kolom Antar File!</h3>
+            <button id="dismissAlertBtn" class="text-xs text-amber-700 hover:text-amber-900 underline shrink-0">Sembunyikan</button>
+          </div>
+          <p class="text-xs text-amber-800 mt-1">
+            File acuan: <code id="refFileName" class="font-semibold bg-amber-100 px-1.5 py-0.5 rounded"></code> (<span id="refColCount"></span> kolom). Kolom tambahan otomatis digabung, namun pastikan posisi data sudah sesuai:
+          </p>
+          <ul id="structureDiffList" class="mt-2 space-y-1 text-xs text-amber-900 list-disc list-inside max-h-32 overflow-y-auto"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Bar (hidden unless processing) -->
+    <div id="progressPanel" class="hidden bg-white rounded-2xl border border-indigo-200 p-4 shadow-xs">
+      <div class="flex items-center justify-between text-xs font-medium text-slate-700 mb-2">
+        <span id="progressText">Memproses file...</span>
+        <span id="progressPct" class="tabular-nums text-indigo-600">0%</span>
+      </div>
+      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-indigo-600 transition-all duration-150" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- File Sources + Dropzone -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+            <i data-lucide="folder-archive" class="w-4 h-4 text-indigo-600"></i>
+            <span>Sumber File yang Diunggah</span>
+            <span id="fileCountBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 tabular-nums">0 / 50 file</span>
+          </h2>
+          <div class="flex items-center gap-2 text-xs">
+            <button id="toggleAllFilesBtn" class="text-indigo-600 hover:text-indigo-800 font-medium">Pilih Semua</button>
+            <span class="text-slate-300">|</span>
+            <button id="clearAllFilesBtn" class="text-rose-600 hover:text-rose-800 font-medium">Hapus Semua</button>
+          </div>
+        </div>
+        <div id="fileCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <div id="dropZone" class="xl:col-span-4 bg-white rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-400 p-5 flex flex-col items-center justify-center text-center cursor-pointer transition group">
+        <input id="fileInput" type="file" accept=".zip,.csv,.txt,.xlsx,.xls" multiple class="hidden" />
+        <div class="w-11 h-11 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 group-hover:scale-105 transition">
+          <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+        </div>
+        <p class="text-xs font-semibold text-slate-700">Upload File ZIP, CSV, atau XLSX (Maks 50 File)</p>
+        <p class="text-[11px] text-slate-500 mt-1">Klik atau tarik hingga 50 file <code>.zip</code>, <code>.csv</code>, atau <code>.xlsx</code> ke sini. Mendukung multi-sheet dan file besar.</p>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Baris Terfilter</p>
+        <p id="kpiRows" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0</p>
+        <p id="kpiRowsSub" class="text-[11px] text-slate-500 mt-0.5">dari 0 total baris</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Toko &amp; Item Unik</p>
+        <p id="kpiStores" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0</p>
+        <p id="kpiItems" class="text-[11px] text-slate-500 mt-0.5">0 PLU unik</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Target Sales (Rp)</p>
+        <p id="kpiTargetRp" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">Rp 0</p>
+        <p id="kpiTargetQty" class="text-[11px] text-slate-500 mt-0.5">0 qty</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Realisasi Sales (Rp)</p>
+        <p id="kpiSalesRp" class="text-xl font-bold text-emerald-600 mt-1 tabular-nums">Rp 0</p>
+        <p id="kpiSalesAch" class="text-[11px] text-slate-500 mt-0.5">Ach: 0.0%</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs col-span-2 sm:col-span-1">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Stok Akhir (Rp)</p>
+        <p id="kpiStockRp" class="text-xl font-bold text-indigo-600 mt-1 tabular-nums">Rp 0</p>
+        <p id="kpiKosongOver" class="text-[11px] text-slate-500 mt-0.5">Kosong: 0 | Over: 0</p>
+      </div>
+    </section>
+
+    <!-- Filters & Controls -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+        <div class="lg:col-span-2 relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="searchInput" type="text" placeholder="Cari toko, PLU, principal... (pisahkan koma untuk >1)" class="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div id="msSource" class="relative"></div>
+        <div id="msDept" class="relative"></div>
+        <div id="msFlag" class="relative"></div>
+        <div id="msPola" class="relative"></div>
+        <button id="applyFilterBtn" class="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-900 transition">Terapkan Filter</button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="openColModalBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+            <i data-lucide="columns-3" class="w-3.5 h-3.5"></i>
+            <span id="colCountLabel">Kolom: 0 / 0</span>
+          </button>
+          <button id="resetFilterBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:bg-slate-100">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset Filter</span>
+          </button>
+          <span id="previewCapNotice" class="hidden text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+            Preview tabel menampilkan 5.000 baris pertama untuk menjaga kecepatan; KPI &amp; Download memproses 100% baris.
+          </span>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-600">
+          <span>Baris/halaman:</span>
+          <select id="pageSizeSelect" class="rounded-lg border border-slate-300 px-2 py-1 bg-white text-xs">
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="250">250</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="overflow-x-auto max-h-[60vh]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead id="tableHead" class="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200"></thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="py-12 text-center">
+        <i data-lucide="inbox" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+        <p class="text-sm font-medium text-slate-600">Belum ada data yang dimuat.</p>
+        <p class="text-xs text-slate-400 mt-1">Unggah file <code>.zip</code>, <code>.csv</code>, atau <code>.xlsx</code> di bagian atas untuk mulai menggabungkan detail per toko per item.</p>
+      </div>
+      <!-- Pagination -->
+      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+        <div id="paginationInfo">Menampilkan 0 baris</div>
+        <div class="flex items-center gap-1.5">
+          <button id="prevPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none">Sebelumnya</button>
+          <span id="pageIndicator" class="px-2 font-medium">Hal 1 / 1</span>
+          <button id="nextPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none">Berikutnya</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MAX_FILES = 50;
+
+    const COMPACT_COLS = [
+      "source_file", "c_store", "amgr", "aspv", "dept", "kat", "principal", "c_plu",
+      "flag_ssnl", "pola", "qty_tgt_sls", "qty_sls", "ach_qty_sls",
+      "rp_tgt_sls", "rp_sls", "ach_rp_sls", "qty_last_stock", "rp_last_stock",
+      "is_kosong", "is_over"
+    ];
+
+    const NUMERIC_COLS = new Set([
+      "qty_minor", "hpp", "qty_tgt_krm", "qty_tgt_sls", "rp_tgt_krm", "rp_tgt_sls",
+      "qty_bpb_alo_ssnl", "rp_bpb_alo_ssnl", "qty_bpb", "rp_bpb", "qty_npb_ws",
+      "rp_npb_ws", "qty_sls", "rp_sls", "qty_tat_in", "qty_tat_out", "rp_tat_in",
+      "rp_tat_out", "qty_last_stock", "rp_last_stock", "is_over", "is_kosong",
+      "tgt_termin_krm", "fraction", "frac_last_stock", "ach_qty_sls", "ach_rp_sls",
+      "ach_qty_npb", "ach_rp_npb"
+    ]);
+
+    const MAX_PREVIEW_ROWS = 5000;
+
+    const state = {
+      headers: ["source_file"],
+      referenceHeader: null,
+      referenceFileName: "",
+      // Each dataset holds: { id, name, delimiter, header, bodyBlob, rowCount, enabled, structureDiff }
+      datasets: [],
+      visibleCols: [],
+      search: "",
+      filterSources: new Set(),
+      filterDepts: new Set(),
+      filterFlags: new Set(),
+      filterPolas: new Set(),
+      page: 1,
+      pageSize: 50,
+      previewRows: [],
+      totalMatchedRows: 0,
+      totalActiveRows: 0,
+      depts: new Set(),
+      flags: new Set(),
+      polas: new Set(),
+      kpis: {
+        stores: 0, items: 0, targetRp: 0, targetQty: 0,
+        salesRp: 0, stockRp: 0, kosong: 0, over: 0
+      }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function showToast(msg, type = "info") {
+      const box = document.createElement("div");
+      const colors = type === "success"
+        ? "bg-emerald-600 text-white"
+        : type === "warning"
+        ? "bg-amber-600 text-white"
+        : type === "error"
+        ? "bg-rose-600 text-white"
+        : "bg-slate-800 text-white";
+      box.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium pointer-events-auto transition-opacity duration-300`;
+      box.textContent = msg;
+      el("toastContainer").appendChild(box);
+      setTimeout(() => {
+        box.style.opacity = "0";
+        setTimeout(() => box.remove(), 300);
+      }, 4000);
+    }
+
+    function setProgress(visible, text = "", pct = 0) {
+      const panel = el("progressPanel");
+      if (!visible) {
+        panel.classList.add("hidden");
+        return;
+      }
+      panel.classList.remove("hidden");
+      el("progressText").textContent = text;
+      el("progressPct").textContent = `${Math.round(pct)}%`;
+      el("progressBar").style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    }
+
+    function parseNum(v) {
+      if (v === null || v === undefined || v === "") return 0;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function fmtNum(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return v;
+      return n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+    }
+
+    function fmtRp(n) {
+      if (Math.abs(n) >= 1e12) return "Rp " + (n / 1e12).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " T";
+      if (Math.abs(n) >= 1e9) return "Rp " + (n / 1e9).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " M";
+      if (Math.abs(n) >= 1e6) return "Rp " + (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " Jt";
+      return "Rp " + Math.round(n).toLocaleString("id-ID");
+    }
+
+    function detectDelimiter(headerLine) {
+      const candidates = ["|", ";", ",", "\t"];
+      let best = "|", bestCount = 0;
+      for (const d of candidates) {
+        const c = headerLine.split(d).length - 1;
+        if (c > bestCount) { bestCount = c; best = d; }
+      }
+      return best;
+    }
+
+    function splitCsvLine(line, delim) {
+      if (delim === "|" && !line.includes('"')) {
+        return line.split("|");
+      }
+      const res = [];
+      let cell = "", inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQ) {
+          if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; }
+          else if (ch === '"') { inQ = false; }
+          else { cell += ch; }
+        } else {
+          if (ch === '"') { inQ = true; }
+          else if (ch === delim) { res.push(cell); cell = ""; }
+          else { cell += ch; }
+        }
+      }
+      res.push(cell);
+      return res;
+    }
+
+    function compareHeaders(refHeader, fileHeader) {
+      const refLower = refHeader.map(h => h.toLowerCase());
+      const curLower = fileHeader.map(h => h.toLowerCase());
+
+      const exactSame = refLower.length === curLower.length && refLower.every((h, idx) => h === curLower[idx]);
+      if (exactSame) return null;
+
+      const missing = refHeader.filter(h => !curLower.includes(h.toLowerCase()));
+      const extra = fileHeader.filter(h => !refLower.includes(h.toLowerCase()));
+
+      const details = [];
+      if (fileHeader.length !== refHeader.length) {
+        details.push(`jumlah kolom ${fileHeader.length} (acuan ${refHeader.length})`);
+      }
+      if (extra.length > 0) {
+        details.push(`kolom tambahan: ${extra.slice(0, 5).join(", ")}${extra.length > 5 ? ` (+${extra.length - 5} lainnya)` : ""}`);
+      }
+      if (missing.length > 0) {
+        details.push(`kolom tidak ada: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` (+${missing.length - 5} lainnya)` : ""}`);
+      }
+      if (extra.length === 0 && missing.length === 0 && fileHeader.length === refHeader.length) {
+        details.push("urutan kolom berbeda dari file acuan");
+      }
+      return details.join("; ");
+    }
+
+    function evaluateAllStructures() {
+      if (state.datasets.length === 0) {
+        state.referenceHeader = null;
+        state.referenceFileName = "";
+        el("structureAlert").classList.add("hidden");
+        return;
+      }
+
+      const refDs = state.datasets[0];
+      state.referenceHeader = refDs.header;
+      state.referenceFileName = refDs.name;
+      refDs.structureDiff = null;
+
+      const diffs = [];
+      for (let i = 1; i < state.datasets.length; i++) {
+        const ds = state.datasets[i];
+        ds.structureDiff = compareHeaders(state.referenceHeader, ds.header);
+        if (ds.structureDiff) {
+          diffs.push({ name: ds.name, diff: ds.structureDiff });
+        }
+      }
+
+      const alertBox = el("structureAlert");
+      if (diffs.length > 0) {
+        el("refFileName").textContent = state.referenceFileName;
+        el("refColCount").textContent = state.referenceHeader.length;
+        const list = el("structureDiffList");
+        list.innerHTML = "";
+        diffs.forEach(item => {
+          const li = document.createElement("li");
+          li.innerHTML = `<strong>${item.name}</strong>: ${item.diff}`;
+          list.appendChild(li);
+        });
+        alertBox.classList.remove("hidden");
+      } else {
+        alertBox.classList.add("hidden");
+      }
+    }
+
+    async function processCsvBlob(fileName, blob) {
+      if (state.datasets.length >= MAX_FILES) {
+        showToast(`Batas maksimal ${MAX_FILES} file tercapai. File ${fileName} dilewati.`, "warning");
+        return false;
+      }
+
+      const headSlice = await blob.slice(0, 65536).text();
+      const cleanHead = headSlice.replace(/^\uFEFF/, "");
+      const firstNl = cleanHead.indexOf("\n");
+      const headerLine = (firstNl >= 0 ? cleanHead.slice(0, firstNl) : cleanHead).replace(/\r$/, "");
+      if (!headerLine.trim()) {
+        showToast(`File ${fileName} kosong.`, "error");
+        return false;
+      }
+
+      const delim = detectDelimiter(headerLine);
+      const fileHeader = splitCsvLine(headerLine, delim).map(h => h.trim());
+
+      if (state.headers.length <= 1) {
+        state.headers = ["source_file", ...fileHeader];
+        const compactMatches = COMPACT_COLS.filter(c => state.headers.includes(c));
+        state.visibleCols = compactMatches.length > 2 ? compactMatches : state.headers.slice(0, 16);
+      } else {
+        const newCols = fileHeader.filter(h => !state.headers.includes(h));
+        if (newCols.length > 0) state.headers.push(...newCols);
+      }
+
+      const headerByteOffset = new Blob([headSlice.slice(0, firstNl >= 0 ? firstNl + 1 : headSlice.length)]).size;
+      const bodyBlob = firstNl >= 0 ? blob.slice(headerByteOffset) : new Blob([]);
+      const totalBytes = bodyBlob.size;
+
+      const idxDept = fileHeader.indexOf("dept");
+      const idxFlag = fileHeader.indexOf("flag_ssnl");
+      const idxPola = fileHeader.indexOf("pola");
+      let rowCount = 0;
+
+      if (totalBytes > 0) {
+        const CHUNK_SIZE = 4 * 1024 * 1024;
+        let offset = 0;
+        let leftover = "";
+        const decoder = new TextDecoder("utf-8");
+
+        while (offset < totalBytes) {
+          const end = Math.min(totalBytes, offset + CHUNK_SIZE);
+          const buf = await bodyBlob.slice(offset, end).arrayBuffer();
+          const text = leftover + decoder.decode(buf, { stream: end < totalBytes });
+          const lines = text.split("\n");
+          leftover = end < totalBytes ? lines.pop() : "";
+
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].replace(/\r$/, "");
+            if (!line.trim()) continue;
+            rowCount++;
+            if (idxDept >= 0 || idxFlag >= 0 || idxPola >= 0) {
+              const parts = splitCsvLine(line, delim);
+              if (idxDept >= 0 && parts[idxDept]) state.depts.add(parts[idxDept]);
+              if (idxFlag >= 0 && parts[idxFlag]) state.flags.add(parts[idxFlag]);
+              if (idxPola >= 0 && parts[idxPola]) state.polas.add(parts[idxPola]);
+            }
+          }
+          offset = end;
+          setProgress(true, `Membaca ${fileName}... (${rowCount.toLocaleString("id-ID")} baris)`, (offset / totalBytes) * 100);
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        if (leftover.trim()) {
+          rowCount++;
+        }
+      }
+
+      state.datasets.push({
+        id: fileName + "_" + Date.now() + "_" + Math.random(),
+        name: fileName,
+        delimiter: delim,
+        header: fileHeader,
+        bodyBlob,
+        rowCount,
+        enabled: true,
+        structureDiff: null
+      });
+      return true;
+    }
+
+    async function processExcelBlob(fileName, blob) {
+      if (typeof XLSX === "undefined") {
+        showToast("Library Excel belum termuat. Periksa koneksi internet.", "error");
+        return 0;
+      }
+      if (state.datasets.length >= MAX_FILES) {
+        showToast(`Batas maksimal ${MAX_FILES} file tercapai. File ${fileName} dilewati.`, "warning");
+        return 0;
+      }
+
+      try {
+        setProgress(true, `Membaca workbook Excel ${fileName}...`, 15);
+        await new Promise(r => setTimeout(r, 10));
+        const buf = await blob.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array", raw: true });
+        const sheetNames = wb.SheetNames || [];
+        if (sheetNames.length === 0) {
+          showToast(`File Excel ${fileName} tidak memiliki sheet.`, "error");
+          return 0;
+        }
+
+        let sheetsAdded = 0;
+        const multiSheet = sheetNames.length > 1;
+
+        for (let sIdx = 0; sIdx < sheetNames.length; sIdx++) {
+          if (state.datasets.length >= MAX_FILES) {
+            showToast(`Batas maksimal ${MAX_FILES} file tercapai saat memproses ${fileName}.`, "warning");
+            break;
+          }
+
+          const sName = sheetNames[sIdx];
+          const ws = wb.Sheets[sName];
+          if (!ws || !ws["!ref"]) continue;
+
+          setProgress(true, `Mengonversi ${fileName}${multiSheet ? ` [${sName}]` : ""}...`, 35 + (sIdx / sheetNames.length) * 30);
+          await new Promise(r => setTimeout(r, 0));
+
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+          const nonEmptyRows = aoa.filter(row => Array.isArray(row) && row.some(cell => String(cell ?? "").trim() !== ""));
+          if (nonEmptyRows.length === 0) continue;
+
+          const pipeText = nonEmptyRows
+            .map(row => row.map(cell => String(cell ?? "").replace(/[\r\n|]+/g, " ").trim()).join("|"))
+            .join("\n");
+
+          const pipeBlob = new Blob([pipeText], { type: "text/plain;charset=utf-8" });
+          const displayName = multiSheet ? `${fileName} [${sName}]` : fileName;
+          const ok = await processCsvBlob(displayName, pipeBlob);
+          if (ok) sheetsAdded++;
+        }
+
+        if (sheetsAdded === 0) {
+          showToast(`Sheet di dalam ${fileName} kosong.`, "warning");
+        }
+        return sheetsAdded;
+      } catch (err) {
+        showToast(`Gagal membaca Excel ${fileName}: ${err.message}`, "error");
+        return 0;
+      }
+    }
+
+    async function handleUploadedFiles(fileList) {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      if (state.datasets.length >= MAX_FILES) {
+        showToast(`Sudah mencapai batas maksimal ${MAX_FILES} file. Hapus beberapa file terlebih dahulu.`, "warning");
+        return;
+      }
+
+      let addedCount = 0;
+
+      for (let fIdx = 0; fIdx < files.length; fIdx++) {
+        if (state.datasets.length >= MAX_FILES) {
+          showToast(`Batas maksimal ${MAX_FILES} file tercapai. Sisa file tidak diunggah.`, "warning");
+          break;
+        }
+
+        const file = files[fIdx];
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".zip")) {
+          try {
+            setProgress(true, `Mengekstrak ${file.name}...`, 5);
+            const zip = await JSZip.loadAsync(file);
+            const entries = Object.values(zip.files).filter(e => {
+              if (e.dir) return false;
+              const n = e.name.toLowerCase();
+              return n.endsWith(".csv") || n.endsWith(".txt") || n.endsWith(".xlsx") || n.endsWith(".xls");
+            });
+            if (entries.length === 0) {
+              showToast(`Tidak ada file CSV atau Excel di dalam ${file.name}.`, "error");
+              continue;
+            }
+            for (const entry of entries) {
+              if (state.datasets.length >= MAX_FILES) {
+                showToast(`Batas maksimal ${MAX_FILES} file tercapai saat mengekstrak ${file.name}.`, "warning");
+                break;
+              }
+              setProgress(true, `Mengekstrak ${entry.name} dari ${file.name}...`, 15);
+              const blob = await entry.async("blob");
+              const entryLower = entry.name.toLowerCase();
+              if (entryLower.endsWith(".xlsx") || entryLower.endsWith(".xls")) {
+                addedCount += await processExcelBlob(entry.name, blob);
+              } else {
+                const ok = await processCsvBlob(entry.name, blob);
+                if (ok) addedCount++;
+              }
+            }
+          } catch (err) {
+            showToast(`Gagal membaca ZIP ${file.name}: ${err.message}`, "error");
+          }
+        } else if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+          addedCount += await processExcelBlob(file.name, file);
+        } else {
+          const ok = await processCsvBlob(file.name, file);
+          if (ok) addedCount++;
+        }
+      }
+
+      evaluateAllStructures();
+
+      const mismatchCount = state.datasets.filter(d => d.structureDiff !== null).length;
+      if (addedCount > 0) {
+        if (mismatchCount > 0) {
+          showToast(`Berhasil memuat ${addedCount} file. Peringatan: ${mismatchCount} file memiliki struktur kolom berbeda!`, "warning");
+        } else {
+          showToast(`Berhasil memuat ${addedCount} file. Semua struktur kolom seragam.`, "success");
+        }
+      }
+
+      populateFilterOptions();
+      await runScanAndFilter();
+      setProgress(false);
+    }
+
+    function renderMultiSelect(containerId, label, values, selectedSet) {
+      const container = el(containerId);
+      const sorted = [...values].sort();
+      const count = selectedSet.size;
+      const btnText = count === 0 ? `${label}: Semua` : `${label} (${count})`;
+
+      container.innerHTML = `
+        <button type="button" class="ms-trigger w-full flex items-center justify-between gap-2 text-xs rounded-lg border px-2.5 py-2 bg-white text-left transition ${count > 0 ? "border-indigo-400 bg-indigo-50/40 text-indigo-800 font-medium" : "border-slate-300 text-slate-700 hover:bg-slate-50"}">
+          <span class="truncate">${btnText}</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="ms-panel hidden absolute left-0 mt-1 w-64 max-w-[90vw] bg-white rounded-xl border border-slate-200 shadow-xl z-30 p-2 space-y-2">
+          <div class="flex items-center justify-between gap-1 px-1">
+            <input type="text" placeholder="Cari ${label.toLowerCase()}..." class="ms-search w-full text-[11px] px-2 py-1 rounded-md border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+            <button type="button" class="ms-clear text-[11px] text-rose-600 hover:underline shrink-0 px-1">Reset</button>
+          </div>
+          <div class="ms-list max-h-52 overflow-y-auto space-y-0.5 text-xs"></div>
+        </div>
+      `;
+
+      const trigger = container.querySelector(".ms-trigger");
+      const panel = container.querySelector(".ms-panel");
+      const searchBox = container.querySelector(".ms-search");
+      const listEl = container.querySelector(".ms-list");
+      const clearBtn = container.querySelector(".ms-clear");
+
+      const renderItems = (q = "") => {
+        listEl.innerHTML = "";
+        const lq = q.trim().toLowerCase();
+        const filtered = lq ? sorted.filter(v => v.toLowerCase().includes(lq)) : sorted;
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Tidak ada opsi</p>`;
+          return;
+        }
+        filtered.forEach(v => {
+          const lbl = document.createElement("label");
+          lbl.className = "flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer select-none";
+          lbl.innerHTML = `<input type="checkbox" ${selectedSet.has(v) ? "checked" : ""} class="rounded text-indigo-600 focus:ring-indigo-500" /> <span class="truncate" title="${v}">${v}</span>`;
+          lbl.querySelector("input").addEventListener("change", (e) => {
+            if (e.target.checked) selectedSet.add(v);
+            else selectedSet.delete(v);
+            const c = selectedSet.size;
+            trigger.querySelector("span").textContent = c === 0 ? `${label}: Semua` : `${label} (${c})`;
+            trigger.className = `ms-trigger w-full flex items-center justify-between gap-2 text-xs rounded-lg border px-2.5 py-2 bg-white text-left transition ${c > 0 ? "border-indigo-400 bg-indigo-50/40 text-indigo-800 font-medium" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`;
+          });
+          listEl.appendChild(lbl);
+        });
+      };
+
+      renderItems();
+      searchBox.addEventListener("input", (e) => renderItems(e.target.value));
+      clearBtn.addEventListener("click", () => {
+        selectedSet.clear();
+        renderItems(searchBox.value);
+        trigger.querySelector("span").textContent = `${label}: Semua`;
+        trigger.className = "ms-trigger w-full flex items-center justify-between gap-2 text-xs rounded-lg border px-2.5 py-2 bg-white text-left transition border-slate-300 text-slate-700 hover:bg-slate-50";
+      });
+
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const wasHidden = panel.classList.contains("hidden");
+        document.querySelectorAll(".ms-panel").forEach(p => p.classList.add("hidden"));
+        if (wasHidden) {
+          panel.classList.remove("hidden");
+          searchBox.focus();
+        }
+      });
+
+      panel.addEventListener("click", (e) => e.stopPropagation());
+    }
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".ms-panel").forEach(p => p.classList.add("hidden"));
+    });
+
+    function populateFilterOptions() {
+      renderMultiSelect("msSource", "Sumber File", state.datasets.filter(d => d.enabled).map(d => d.name), state.filterSources);
+      renderMultiSelect("msDept", "Dept", state.depts, state.filterDepts);
+      renderMultiSelect("msFlag", "Flag", state.flags, state.filterFlags);
+      renderMultiSelect("msPola", "Pola", state.polas, state.filterPolas);
+    }
+
+    function getSearchTerms() {
+      return state.search.split(",").map(t => t.trim().toLowerCase()).filter(Boolean);
+    }
+    function matchesSearchTerms(rawLower, terms) {
+      if (terms.length === 0) return true;
+      for (let i = 0; i < terms.length; i++) {
+        if (rawLower.includes(terms[i])) return true;
+      }
+      return false;
+    }
+
+    async function runScanAndFilter() {
+      const activeDs = state.datasets.filter(d => d.enabled);
+      state.totalActiveRows = activeDs.reduce((acc, d) => acc + d.rowCount, 0);
+
+      if (activeDs.length === 0) {
+        state.previewRows = [];
+        state.totalMatchedRows = 0;
+        state.kpis = { stores: 0, items: 0, targetRp: 0, targetQty: 0, salesRp: 0, stockRp: 0, kosong: 0, over: 0 };
+        renderAll();
+        return;
+      }
+
+      const terms = getSearchTerms();
+      const baseHeaders = state.headers.slice(1);
+      const preview = [];
+      let matched = 0;
+
+      const storesSet = new Set();
+      const itemsSet = new Set();
+      let targetRp = 0, targetQty = 0, salesRp = 0, stockRp = 0, kosong = 0, over = 0;
+
+      const totalBytesAll = activeDs.reduce((acc, d) => acc + d.bodyBlob.size, 0);
+      let processedBytes = 0;
+
+      for (const ds of activeDs) {
+        if (state.filterSources.size > 0 && !state.filterSources.has(ds.name)) {
+          processedBytes += ds.bodyBlob.size;
+          continue;
+        }
+        if (ds.bodyBlob.size === 0) continue;
+
+        const fh = ds.header;
+        const iDept = fh.indexOf("dept");
+        const iFlag = fh.indexOf("flag_ssnl");
+        const iPola = fh.indexOf("pola");
+        const iStore = fh.indexOf("c_store");
+        const iPlu = fh.indexOf("c_plu");
+        const iTgtRp = fh.indexOf("rp_tgt_sls");
+        const iTgtQty = fh.indexOf("qty_tgt_sls");
+        const iSlsRp = fh.indexOf("rp_sls");
+        const iStkRp = fh.indexOf("rp_last_stock");
+        const iKosong = fh.indexOf("is_kosong");
+        const iOver = fh.indexOf("is_over");
+        const colMap = baseHeaders.map(h => fh.indexOf(h));
+
+        const CHUNK_SIZE = 4 * 1024 * 1024;
+        let offset = 0;
+        let leftover = "";
+        const decoder = new TextDecoder("utf-8");
+
+        while (offset < ds.bodyBlob.size) {
+          const end = Math.min(ds.bodyBlob.size, offset + CHUNK_SIZE);
+          const buf = await ds.bodyBlob.slice(offset, end).arrayBuffer();
+          const text = leftover + decoder.decode(buf, { stream: end < ds.bodyBlob.size });
+          const lines = text.split("\n");
+          leftover = end < ds.bodyBlob.size ? lines.pop() : "";
+
+          for (let i = 0; i < lines.length; i++) {
+            const rawLine = lines[i].replace(/\r$/, "");
+            if (!rawLine.trim()) continue;
+            if (terms.length > 0 && !matchesSearchTerms(rawLine.toLowerCase(), terms)) continue;
+
+            const parts = splitCsvLine(rawLine, ds.delimiter);
+            if (state.filterDepts.size > 0 && (iDept < 0 || !state.filterDepts.has(parts[iDept]))) continue;
+            if (state.filterFlags.size > 0 && (iFlag < 0 || !state.filterFlags.has(parts[iFlag]))) continue;
+            if (state.filterPolas.size > 0 && (iPola < 0 || !state.filterPolas.has(parts[iPola]))) continue;
+
+            matched++;
+            if (iStore >= 0 && parts[iStore]) storesSet.add(parts[iStore]);
+            if (iPlu >= 0 && parts[iPlu]) itemsSet.add(parts[iPlu]);
+            if (iTgtRp >= 0) targetRp += parseNum(parts[iTgtRp]);
+            if (iTgtQty >= 0) targetQty += parseNum(parts[iTgtQty]);
+            if (iSlsRp >= 0) salesRp += parseNum(parts[iSlsRp]);
+            if (iStkRp >= 0) stockRp += parseNum(parts[iStkRp]);
+            if (iKosong >= 0 && parts[iKosong] === "1") kosong++;
+            if (iOver >= 0 && parts[iOver] === "1") over++;
+
+            if (preview.length < MAX_PREVIEW_ROWS) {
+              preview.push([ds.name, ...colMap.map(idx => (idx >= 0 ? (parts[idx] ?? "") : ""))]);
+            }
+          }
+
+          processedBytes += (end - offset);
+          offset = end;
+          if (totalBytesAll > 0) {
+            setProgress(true, `Menghitung ringkasan & filter (${matched.toLocaleString("id-ID")} baris cocok)...`, (processedBytes / totalBytesAll) * 100);
+          }
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        if (leftover.trim()) {
+          const rawLine = leftover.replace(/\r$/, "");
+          if (matchesSearchTerms(rawLine.toLowerCase(), terms)) {
+            const parts = splitCsvLine(rawLine, ds.delimiter);
+            const deptOk = state.filterDepts.size === 0 || (iDept >= 0 && state.filterDepts.has(parts[iDept]));
+            const flagOk = state.filterFlags.size === 0 || (iFlag >= 0 && state.filterFlags.has(parts[iFlag]));
+            const polaOk = state.filterPolas.size === 0 || (iPola >= 0 && state.filterPolas.has(parts[iPola]));
+            if (deptOk && flagOk && polaOk) {
+              matched++;
+              if (iStore >= 0 && parts[iStore]) storesSet.add(parts[iStore]);
+              if (iPlu >= 0 && parts[iPlu]) itemsSet.add(parts[iPlu]);
+              if (iTgtRp >= 0) targetRp += parseNum(parts[iTgtRp]);
+              if (iTgtQty >= 0) targetQty += parseNum(parts[iTgtQty]);
+              if (iSlsRp >= 0) salesRp += parseNum(parts[iSlsRp]);
+              if (iStkRp >= 0) stockRp += parseNum(parts[iStkRp]);
+              if (iKosong >= 0 && parts[iKosong] === "1") kosong++;
+              if (iOver >= 0 && parts[iOver] === "1") over++;
+              if (preview.length < MAX_PREVIEW_ROWS) {
+                preview.push([ds.name, ...colMap.map(idx => (idx >= 0 ? (parts[idx] ?? "") : ""))]);
+              }
+            }
+          }
+        }
+      }
+
+      state.previewRows = preview;
+      state.totalMatchedRows = matched;
+      state.kpis = {
+        stores: storesSet.size,
+        items: itemsSet.size,
+        targetRp,
+        targetQty,
+        salesRp,
+        stockRp,
+        kosong,
+        over
+      };
+      state.page = 1;
+      setProgress(false);
+      renderAll();
+    }
+
+    function renderFileCards() {
+      const grid = el("fileCardsGrid");
+      const countBadge = el("fileCountBadge");
+      countBadge.textContent = `${state.datasets.length} / ${MAX_FILES} file`;
+      countBadge.className = `px-2 py-0.5 text-[11px] font-semibold rounded-full tabular-nums ${
+        state.datasets.length >= MAX_FILES ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"
+      }`;
+
+      grid.innerHTML = "";
+      if (state.datasets.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-6 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-center">
+            <p class="text-xs font-medium text-slate-600">Belum ada file ZIP, CSV, atau XLSX yang diunggah.</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Klik atau tarik hingga ${MAX_FILES} file <code>.zip</code>, <code>.csv</code>, atau <code>.xlsx</code> ke area upload di sebelah kanan.</p>
+          </div>
+        `;
+        return;
+      }
+
+      state.datasets.forEach((ds, idx) => {
+        const hasDiff = ds.structureDiff !== null;
+        const card = document.createElement("div");
+        card.className = `flex items-start gap-2.5 p-2.5 rounded-xl border transition select-none ${
+          !ds.enabled
+            ? "border-slate-200 bg-slate-50 opacity-65"
+            : hasDiff
+            ? "border-amber-400 bg-amber-50/60"
+            : "border-indigo-300 bg-indigo-50/50"
+        }`;
+
+        const badge = ds.rowCount === 0
+          ? `<span class="inline-block px-1.5 py-0.5 text-[10px] font-medium rounded bg-slate-200 text-slate-700">0 baris</span>`
+          : `<span class="inline-block px-1.5 py-0.5 text-[10px] font-medium rounded bg-emerald-100 text-emerald-800 tabular-nums">${ds.rowCount.toLocaleString("id-ID")} brs</span>`;
+
+        const diffBadge = hasDiff
+          ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-200 text-amber-900 cursor-help" title="${ds.structureDiff}">⚠ Struktur Beda</span>`
+          : idx === 0 && state.datasets.length > 1
+          ? `<span class="inline-block px-1.5 py-0.5 text-[10px] font-medium rounded bg-indigo-100 text-indigo-800">Acuan</span>`
+          : "";
+
+        card.innerHTML = `
+          <input type="checkbox" ${ds.enabled ? "checked" : ""} class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold text-slate-800 truncate" title="${ds.name}">${ds.name}</p>
+            <div class="mt-1 flex items-center gap-1 flex-wrap">
+              ${badge}
+              <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-slate-200/70 text-slate-700">${ds.header.length} kol</span>
+              ${diffBadge}
+            </div>
+          </div>
+          <button type="button" data-remove-idx="${idx}" title="Hapus file" class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        `;
+        card.querySelector("input").addEventListener("change", async (e) => {
+          state.datasets[idx].enabled = e.target.checked;
+          populateFilterOptions();
+          await runScanAndFilter();
+        });
+        card.querySelector("[data-remove-idx]").addEventListener("click", async () => {
+          state.datasets.splice(idx, 1);
+          if (state.datasets.length === 0) {
+            state.headers = ["source_file"];
+            state.visibleCols = [];
+            state.depts.clear();
+            state.flags.clear();
+            state.polas.clear();
+          }
+          evaluateAllStructures();
+          populateFilterOptions();
+          await runScanAndFilter();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderKPIs() {
+      const k = state.kpis;
+      const ach = k.targetRp > 0 ? (k.salesRp / k.targetRp) * 100 : 0;
+      el("kpiRows").textContent = state.totalMatchedRows.toLocaleString("id-ID");
+      el("kpiRowsSub").textContent = `dari ${state.totalActiveRows.toLocaleString("id-ID")} baris aktif`;
+      el("kpiStores").textContent = k.stores.toLocaleString("id-ID");
+      el("kpiItems").textContent = `${k.items.toLocaleString("id-ID")} PLU unik`;
+      el("kpiTargetRp").textContent = fmtRp(k.targetRp);
+      el("kpiTargetQty").textContent = `${Math.round(k.targetQty).toLocaleString("id-ID")} qty`;
+      el("kpiSalesRp").textContent = fmtRp(k.salesRp);
+      el("kpiSalesAch").textContent = `Ach rata-rata: ${ach.toFixed(1)}%`;
+      el("kpiStockRp").textContent = fmtRp(k.stockRp);
+      el("kpiKosongOver").textContent = `Kosong: ${k.kosong.toLocaleString("id-ID")} | Over: ${k.over.toLocaleString("id-ID")}`;
+
+      const hasData = state.totalActiveRows > 0;
+      el("downloadAllCsvBtn").disabled = !hasData;
+      el("downloadFilteredBtn").disabled = state.totalMatchedRows === 0;
+      el("downloadExcelBtn").disabled = state.totalMatchedRows === 0;
+      if (state.totalMatchedRows > MAX_PREVIEW_ROWS) {
+        el("previewCapNotice").classList.remove("hidden");
+      } else {
+        el("previewCapNotice").classList.add("hidden");
+      }
+    }
+
+    function renderTable() {
+      const thead = el("tableHead");
+      const tbody = el("tableBody");
+      const colIndices = state.visibleCols.map(c => state.headers.indexOf(c)).filter(i => i >= 0);
+
+      el("colCountLabel").textContent = `Kolom: ${colIndices.length} / ${Math.max(0, state.headers.length - 1)}`;
+
+      thead.innerHTML = "";
+      if (colIndices.length > 0) {
+        const trHead = document.createElement("tr");
+        colIndices.forEach(idx => {
+          const name = state.headers[idx];
+          const th = document.createElement("th");
+          th.className = `px-3 py-2.5 font-semibold whitespace-nowrap ${NUMERIC_COLS.has(name) ? "text-right" : "text-left"}`;
+          th.textContent = name;
+          trHead.appendChild(th);
+        });
+        thead.appendChild(trHead);
+      }
+
+      const total = state.previewRows.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+      const start = (state.page - 1) * state.pageSize;
+      const end = Math.min(total, start + state.pageSize);
+      const slice = state.previewRows.slice(start, end);
+
+      tbody.innerHTML = "";
+      if (slice.length === 0) {
+        el("emptyState").classList.remove("hidden");
+      } else {
+        el("emptyState").classList.add("hidden");
+        const frag = document.createDocumentFragment();
+        for (const row of slice) {
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-indigo-50/40 transition-colors";
+          for (const idx of colIndices) {
+            const name = state.headers[idx];
+            const td = document.createElement("td");
+            const val = row[idx] ?? "";
+            if (name === "source_file") {
+              td.className = "px-3 py-2 whitespace-nowrap";
+              const shortName = val.replace(/^monitor_/, "").replace(/_G305/, "").replace(/\.(csv|xlsx|xls)$/i, "");
+              td.innerHTML = `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700" title="${val}">${shortName}</span>`;
+            } else if (NUMERIC_COLS.has(name)) {
+              td.className = "px-3 py-2 whitespace-nowrap text-right tabular-nums text-slate-700";
+              td.textContent = val === "" ? "-" : fmtNum(val);
+            } else {
+              td.className = "px-3 py-2 whitespace-nowrap text-slate-700 max-w-[220px] truncate";
+              td.title = val;
+              td.textContent = val;
+            }
+            tr.appendChild(td);
+          }
+          frag.appendChild(tr);
+        }
+        tbody.appendChild(frag);
+      }
+
+      el("paginationInfo").textContent = total === 0
+        ? "Menampilkan 0 baris"
+        : `Menampilkan ${(start + 1).toLocaleString("id-ID")} - ${end.toLocaleString("id-ID")} dari ${total.toLocaleString("id-ID")} baris preview`;
+      el("pageIndicator").textContent = `Hal ${state.page} / ${totalPages}`;
+      el("prevPageBtn").disabled = state.page <= 1;
+      el("nextPageBtn").disabled = state.page >= totalPages;
+    }
+
+    function renderAll() {
+      renderFileCards();
+      renderKPIs();
+      renderTable();
+    }
+
+    async function exportCsv({ onlyFiltered }) {
+      const activeDs = state.datasets.filter(d => d.enabled);
+      if (activeDs.length === 0) return;
+
+      const delim = el("exportDelimiter").value;
+      const includeSource = el("includeSourceColExport").checked;
+      const startIdx = includeSource ? 0 : 1;
+      const exportHeaders = state.headers.slice(startIdx);
+      const baseHeaders = state.headers.slice(1);
+
+      const escapeCell = (val) => {
+        const s = String(val ?? "");
+        if (s.includes(delim) || s.includes('"') || s.includes("\n")) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      };
+
+      const blobParts = ["\uFEFF" + exportHeaders.map(escapeCell).join(delim) + "\n"];
+      const terms = onlyFiltered ? getSearchTerms() : [];
+      let totalExported = 0;
+
+      const totalBytesAll = activeDs.reduce((acc, d) => acc + d.bodyBlob.size, 0);
+      let processedBytes = 0;
+
+      for (const ds of activeDs) {
+        if (onlyFiltered && state.filterSources.size > 0 && !state.filterSources.has(ds.name)) {
+          processedBytes += ds.bodyBlob.size;
+          continue;
+        }
+        if (ds.bodyBlob.size === 0) continue;
+
+        const sameHeader = ds.header.length === baseHeaders.length && ds.header.every((h, i) => h === baseHeaders[i]);
+        if (!onlyFiltered && !includeSource && ds.delimiter === delim && sameHeader) {
+          blobParts.push(ds.bodyBlob);
+          if (ds.rowCount > 0) blobParts.push("\n");
+          totalExported += ds.rowCount;
+          processedBytes += ds.bodyBlob.size;
+          setProgress(true, `Menyiapkan file gabungan (${totalExported.toLocaleString("id-ID")} baris)...`, (processedBytes / totalBytesAll) * 100);
+          continue;
+        }
+
+        const fh = ds.header;
+        const iDept = fh.indexOf("dept");
+        const iFlag = fh.indexOf("flag_ssnl");
+        const iPola = fh.indexOf("pola");
+        const colMap = baseHeaders.map(h => fh.indexOf(h));
+
+        const CHUNK_SIZE = 4 * 1024 * 1024;
+        let offset = 0;
+        let leftover = "";
+        const decoder = new TextDecoder("utf-8");
+
+        while (offset < ds.bodyBlob.size) {
+          const end = Math.min(ds.bodyBlob.size, offset + CHUNK_SIZE);
+          const buf = await ds.bodyBlob.slice(offset, end).arrayBuffer();
+          const text = leftover + decoder.decode(buf, { stream: end < ds.bodyBlob.size });
+          const lines = text.split("\n");
+          leftover = end < ds.bodyBlob.size ? lines.pop() : "";
+
+          const outChunk = [];
+          for (let i = 0; i < lines.length; i++) {
+            const rawLine = lines[i].replace(/\r$/, "");
+            if (!rawLine.trim()) continue;
+            if (onlyFiltered && terms.length > 0 && !matchesSearchTerms(rawLine.toLowerCase(), terms)) continue;
+
+            if (onlyFiltered || !sameHeader || ds.delimiter !== delim) {
+              const parts = splitCsvLine(rawLine, ds.delimiter);
+              if (onlyFiltered) {
+                if (state.filterDepts.size > 0 && (iDept < 0 || !state.filterDepts.has(parts[iDept]))) continue;
+                if (state.filterFlags.size > 0 && (iFlag < 0 || !state.filterFlags.has(parts[iFlag]))) continue;
+                if (state.filterPolas.size > 0 && (iPola < 0 || !state.filterPolas.has(parts[iPola]))) continue;
+              }
+              const rowVals = colMap.map(idx => escapeCell(idx >= 0 ? (parts[idx] ?? "") : ""));
+              if (includeSource) outChunk.push(escapeCell(ds.name) + delim + rowVals.join(delim));
+              else outChunk.push(rowVals.join(delim));
+            } else {
+              outChunk.push(escapeCell(ds.name) + delim + rawLine);
+            }
+            totalExported++;
+          }
+          if (outChunk.length > 0) {
+            blobParts.push(outChunk.join("\n") + "\n");
+          }
+
+          processedBytes += (end - offset);
+          offset = end;
+          if (totalBytesAll > 0) {
+            setProgress(true, `Menyiapkan ekspor (${totalExported.toLocaleString("id-ID")} baris)...`, (processedBytes / totalBytesAll) * 100);
+          }
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        if (leftover.trim()) {
+          const rawLine = leftover.replace(/\r$/, "");
+          const parts = splitCsvLine(rawLine, ds.delimiter);
+          let ok = true;
+          if (onlyFiltered) {
+            if (terms.length > 0 && !matchesSearchTerms(rawLine.toLowerCase(), terms)) ok = false;
+            if (state.filterDepts.size > 0 && (iDept < 0 || !state.filterDepts.has(parts[iDept]))) ok = false;
+            if (state.filterFlags.size > 0 && (iFlag < 0 || !state.filterFlags.has(parts[iFlag]))) ok = false;
+            if (state.filterPolas.size > 0 && (iPola < 0 || !state.filterPolas.has(parts[iPola]))) ok = false;
+          }
+          if (ok) {
+            const rowVals = colMap.map(idx => escapeCell(idx >= 0 ? (parts[idx] ?? "") : ""));
+            blobParts.push((includeSource ? escapeCell(ds.name) + delim : "") + rowVals.join(delim) + "\n");
+            totalExported++;
+          }
+        }
+      }
+
+      setProgress(false);
+      const outBlob = new Blob(blobParts, { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(outBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gabungan_detail_toko_item_${totalExported}_baris.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Berhasil mengunduh ${totalExported.toLocaleString("id-ID")} baris ke CSV.`, "success");
+    }
+
+    // Event bindings
+    el("dismissAlertBtn").addEventListener("click", () => el("structureAlert").classList.add("hidden"));
+
+    el("applyFilterBtn").addEventListener("click", async () => {
+      state.search = el("searchInput").value;
+      await runScanAndFilter();
+    });
+    el("searchInput").addEventListener("keydown", async (e) => {
+      if (e.key === "Enter") {
+        state.search = el("searchInput").value;
+        await runScanAndFilter();
+      }
+    });
+    el("pageSizeSelect").addEventListener("change", (e) => { state.pageSize = Number(e.target.value); state.page = 1; renderTable(); });
+    el("prevPageBtn").addEventListener("click", () => { if (state.page > 1) { state.page--; renderTable(); } });
+    el("nextPageBtn").addEventListener("click", () => { state.page++; renderTable(); });
+
+    el("resetFilterBtn").addEventListener("click", async () => {
+      state.search = "";
+      state.filterSources.clear();
+      state.filterDepts.clear();
+      state.filterFlags.clear();
+      state.filterPolas.clear();
+      el("searchInput").value = "";
+      populateFilterOptions();
+      await runScanAndFilter();
+    });
+
+    el("toggleAllFilesBtn").addEventListener("click", async () => {
+      if (state.datasets.length === 0) return;
+      const allEnabled = state.datasets.every(d => d.enabled);
+      state.datasets.forEach(d => d.enabled = !allEnabled);
+      el("toggleAllFilesBtn").textContent = allEnabled ? "Pilih Semua" : "Nonaktifkan Semua";
+      populateFilterOptions();
+      await runScanAndFilter();
+    });
+
+    el("clearAllFilesBtn").addEventListener("click", async () => {
+      if (state.datasets.length === 0) return;
+      state.datasets = [];
+      state.headers = ["source_file"];
+      state.referenceHeader = null;
+      state.referenceFileName = "";
+      state.visibleCols = [];
+      state.depts.clear();
+      state.flags.clear();
+      state.polas.clear();
+      state.filterSources.clear();
+      state.filterDepts.clear();
+      state.filterFlags.clear();
+      state.filterPolas.clear();
+      el("structureAlert").classList.add("hidden");
+      populateFilterOptions();
+      await runScanAndFilter();
+      showToast("Semua file telah dikosongkan.", "info");
+    });
+
+    el("downloadAllCsvBtn").addEventListener("click", () => exportCsv({ onlyFiltered: false }));
+    el("downloadFilteredBtn").addEventListener("click", () => exportCsv({ onlyFiltered: true }));
+    el("downloadExcelBtn").addEventListener("click", exportExcel);
+
+    async function exportExcel() {
+      if (typeof XLSX === "undefined") {
+        showToast("Library Excel belum termuat. Periksa koneksi internet.", "error");
+        return;
+      }
+      const activeDs = state.datasets.filter(d => d.enabled);
+      if (activeDs.length === 0 || state.totalMatchedRows === 0) return;
+
+      if (state.totalMatchedRows > 250000) {
+        showToast("Data > 250.000 baris — disarankan filter dulu agar Excel tidak berat.", "info");
+      }
+
+      const includeSource = el("includeSourceColExport").checked;
+      const startIdx = includeSource ? 0 : 1;
+      const exportHeaders = state.headers.slice(startIdx);
+      const baseHeaders = state.headers.slice(1);
+      const isNumCol = exportHeaders.map(h => NUMERIC_COLS.has(h));
+
+      const aoa = [exportHeaders];
+      const terms = getSearchTerms();
+      const totalBytesAll = activeDs.reduce((acc, d) => acc + d.bodyBlob.size, 0);
+      let processedBytes = 0;
+      let count = 0;
+      const EXCEL_MAX_ROWS = 1048575;
+
+      for (const ds of activeDs) {
+        if (state.filterSources.size > 0 && !state.filterSources.has(ds.name)) {
+          processedBytes += ds.bodyBlob.size;
+          continue;
+        }
+        if (ds.bodyBlob.size === 0) continue;
+
+        const fh = ds.header;
+        const iDept = fh.indexOf("dept");
+        const iFlag = fh.indexOf("flag_ssnl");
+        const iPola = fh.indexOf("pola");
+        const colMap = baseHeaders.map(h => fh.indexOf(h));
+
+        const CHUNK_SIZE = 4 * 1024 * 1024;
+        let offset = 0;
+        let leftover = "";
+        const decoder = new TextDecoder("utf-8");
+
+        while (offset < ds.bodyBlob.size) {
+          const end = Math.min(ds.bodyBlob.size, offset + CHUNK_SIZE);
+          const buf = await ds.bodyBlob.slice(offset, end).arrayBuffer();
+          const text = leftover + decoder.decode(buf, { stream: end < ds.bodyBlob.size });
+          const lines = text.split("\n");
+          leftover = end < ds.bodyBlob.size ? lines.pop() : "";
+
+          for (let i = 0; i < lines.length; i++) {
+            const rawLine = lines[i].replace(/\r$/, "");
+            if (!rawLine.trim()) continue;
+            if (terms.length > 0 && !matchesSearchTerms(rawLine.toLowerCase(), terms)) continue;
+
+            const parts = splitCsvLine(rawLine, ds.delimiter);
+            if (state.filterDepts.size > 0 && (iDept < 0 || !state.filterDepts.has(parts[iDept]))) continue;
+            if (state.filterFlags.size > 0 && (iFlag < 0 || !state.filterFlags.has(parts[iFlag]))) continue;
+            if (state.filterPolas.size > 0 && (iPola < 0 || !state.filterPolas.has(parts[iPola]))) continue;
+
+            if (count >= EXCEL_MAX_ROWS) break;
+
+            const rowVals = [];
+            if (includeSource) rowVals.push(ds.name);
+            for (let c = 0; c < colMap.length; c++) {
+              const raw = colMap[c] >= 0 ? (parts[colMap[c]] ?? "") : "";
+              const numIdx = includeSource ? c + 1 : c;
+              if (isNumCol[numIdx] && raw !== "" && !Number.isNaN(Number(raw))) {
+                rowVals.push(Number(raw));
+              } else {
+                rowVals.push(raw);
+              }
+            }
+            aoa.push(rowVals);
+            count++;
+          }
+
+          processedBytes += (end - offset);
+          offset = end;
+          if (totalBytesAll > 0) {
+            setProgress(true, `Menyiapkan Excel (${count.toLocaleString("id-ID")} baris)...`, (processedBytes / totalBytesAll) * 100);
+          }
+          await new Promise(r => setTimeout(r, 0));
+          if (count >= EXCEL_MAX_ROWS) break;
+        }
+
+        if (leftover.trim() && count < EXCEL_MAX_ROWS) {
+          const rawLine = leftover.replace(/\r$/, "");
+          if (matchesSearchTerms(rawLine.toLowerCase(), terms)) {
+            const parts = splitCsvLine(rawLine, ds.delimiter);
+            const deptOk = state.filterDepts.size === 0 || (iDept >= 0 && state.filterDepts.has(parts[iDept]));
+            const flagOk = state.filterFlags.size === 0 || (iFlag >= 0 && state.filterFlags.has(parts[iFlag]));
+            const polaOk = state.filterPolas.size === 0 || (iPola >= 0 && state.filterPolas.has(parts[iPola]));
+            if (deptOk && flagOk && polaOk) {
+              const rowVals = [];
+              if (includeSource) rowVals.push(ds.name);
+              for (let c = 0; c < colMap.length; c++) {
+                const raw = colMap[c] >= 0 ? (parts[colMap[c]] ?? "") : "";
+                const numIdx = includeSource ? c + 1 : c;
+                if (isNumCol[numIdx] && raw !== "" && !Number.isNaN(Number(raw))) {
+                  rowVals.push(Number(raw));
+                } else {
+                  rowVals.push(raw);
+                }
+              }
+              aoa.push(rowVals);
+              count++;
+            }
+          }
+        }
+        if (count >= EXCEL_MAX_ROWS) break;
+      }
+
+      setProgress(true, `Menulis file .xlsx (${count.toLocaleString("id-ID")} baris)...`, 98);
+      await new Promise(r => setTimeout(r, 20));
+      try {
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Detail_Toko_Item");
+        XLSX.writeFile(wb, `gabungan_detail_toko_item_${count}_baris.xlsx`);
+        showToast(`Berhasil mengunduh ${count.toLocaleString("id-ID")} baris ke Excel (.xlsx).`, "success");
+      } catch (err) {
+        showToast(`Gagal membuat Excel: ${err.message}. Gunakan CSV untuk data sangat besar.`, "error");
+      } finally {
+        setProgress(false);
+      }
+    }
+
+    // Dropzone & file input
+    el("dropZone").addEventListener("click", () => el("fileInput").click());
+    el("fileInput").addEventListener("change", (e) => {
+      if (e.target.files.length) handleUploadedFiles(e.target.files);
+      e.target.value = "";
+    });
+    el("dropZone").addEventListener("dragover", (e) => {
+      e.preventDefault();
+      el("dropZone").classList.add("border-indigo-500", "bg-indigo-50/40");
+    });
+    el("dropZone").addEventListener("dragleave", () => {
+      el("dropZone").classList.remove("border-indigo-500", "bg-indigo-50/40");
+    });
+    el("dropZone").addEventListener("drop", (e) => {
+      e.preventDefault();
+      el("dropZone").classList.remove("border-indigo-500", "bg-indigo-50/40");
+      if (e.dataTransfer.files.length) handleUploadedFiles(e.dataTransfer.files);
+    });
+
+    // Column modal
+    el("openColModalBtn").addEventListener("click", () => {
+      if (state.headers.length <= 1) {
+        showToast("Unggah file terlebih dahulu untuk melihat daftar kolom.", "info");
+        return;
+      }
+      const grid = el("colCheckboxGrid");
+      grid.innerHTML = "";
+      state.headers.forEach(h => {
+        const lbl = document.createElement("label");
+        lbl.className = "flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer";
+        lbl.innerHTML = `<input type="checkbox" value="${h}" ${state.visibleCols.includes(h) ? "checked" : ""} class="rounded text-indigo-600" /> <span class="truncate" title="${h}">${h}</span>`;
+        grid.appendChild(lbl);
+      });
+      el("colModal").classList.remove("hidden");
+    });
+    el("closeColModalBtn").addEventListener("click", () => el("colModal").classList.add("hidden"));
+    el("selectCompactColsBtn").addEventListener("click", () => {
+      el("colCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = COMPACT_COLS.includes(cb.value); });
+    });
+    el("selectAllColsBtn").addEventListener("click", () => {
+      el("colCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = true; });
+    });
+    el("clearColsBtn").addEventListener("click", () => {
+      const minimal = ["source_file", "c_store", "c_plu", "rp_tgt_sls", "rp_sls"];
+      el("colCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = minimal.includes(cb.value); });
+    });
+    el("applyColsBtn").addEventListener("click", () => {
+      const chosen = [];
+      el("colCheckboxGrid").querySelectorAll("input:checked").forEach(cb => chosen.push(cb.value));
+      if (chosen.length === 0) {
+        showToast("Pilih minimal 1 kolom.", "error");
+        return;
+      }
+      state.visibleCols = chosen;
+      el("colModal").classList.add("hidden");
+      renderTable();
+    });
+
+    // Init
+    populateFilterOptions();
+    renderAll();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
