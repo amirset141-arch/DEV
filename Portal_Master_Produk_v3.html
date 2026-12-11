@@ -1571,13 +1571,14 @@
         showToast('Tidak ada data untuk diekspor.');
         return;
       }
+      const exportHeaders = state.headers.filter(h => h !== state.imageCol && !isImageColumnName(h));
       const escapeCell = (v) => {
         const s = String(v ?? '');
         return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       };
       const lines = [
-        state.headers.map(escapeCell).join(','),
-        ...state.filteredRows.map(r => state.headers.map(h => escapeCell(r[h])).join(','))
+        exportHeaders.map(escapeCell).join(','),
+        ...state.filteredRows.map(r => exportHeaders.map(h => escapeCell(r[h])).join(','))
       ];
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -1588,7 +1589,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('File CSV hasil filter berhasil diunduh.');
+      showToast('File CSV hasil filter berhasil diunduh (tanpa kolom link gambar).');
     }
 
     function downloadLocalHtml() {
