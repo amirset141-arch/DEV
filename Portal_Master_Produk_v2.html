@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Master Produk — Google Sheets Live</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #202124;
+    }
+    .gs-hero {
+      background: linear-gradient(135deg, #174ea6 0%, #1a73e8 55%, #185abc 100%);
+    }
+    .gs-card {
+      background: #ffffff;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+    }
+    .gs-nav-link.active {
+      color: #1a73e8;
+      border-bottom: 3px solid #1a73e8;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f3f4;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #bdc1c6;
+      border-radius: 4px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #9aa0a6;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-fast {
+      animation: spin 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-white text-[#202124] antialiased min-h-screen flex flex-col">
+  <!-- Input File Tersembunyi (Cadangan Upload CSV Manual) -->
+  <input type="file" id="csvFileInput" accept=".csv,.txt,text/csv" class="hidden" />
+
+  <!-- Header Sticky Bergaya Google Sites -->
+  <header class="sticky top-0 z-30 bg-white border-b border-[#dadce0] shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Identitas Situs (Kiri) -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-[#1a73e8] text-white flex items-center justify-center shrink-0">
+          <i data-lucide="layout-grid" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <span class="block text-base sm:text-lg font-medium text-[#202124] truncate">Portal Master Produk</span>
+          <p id="headerSubtitle" class="text-[11px] text-[#5f6368] truncate">Menghubungkan ke Google Sheets...</p>
+        </div>
+      </div>
+
+      <!-- Navigasi Halaman Horizontal Google Sites -->
+      <nav class="hidden md:flex items-center h-full gap-1 text-sm font-medium text-[#5f6368]">
+        <button type="button" data-nav="all" class="gs-nav-link active h-full px-3 flex items-center hover:text-[#202124] transition-colors">
+          Beranda
+        </button>
+        <button type="button" data-nav="analytics" class="gs-nav-link h-full px-3 flex items-center hover:text-[#202124] transition-colors">
+          Analitik
+        </button>
+        <button type="button" data-nav="table" class="gs-nav-link h-full px-3 flex items-center hover:text-[#202124] transition-colors">
+          Katalog Produk
+        </button>
+      </nav>
+
+      <!-- Tombol Aksi -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnSheetConfig" type="button" title="Atur Tautan atau Nama Tab Google Sheets"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#3c4043] bg-[#f1f3f4] hover:bg-[#e8eaed] rounded-md transition-colors">
+          <i data-lucide="settings-2" class="w-4 h-4 text-[#137333]"></i>
+          <span class="hidden sm:inline">Sumber Sheet</span>
+        </button>
+        <button id="btnDownloadLocal" type="button" title="Unduh file HTML mandiri"
+          class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#3c4043] bg-[#f1f3f4] hover:bg-[#e8eaed] rounded-md transition-colors">
+          <i data-lucide="file-down" class="w-4 h-4 text-[#1a73e8]"></i>
+          <span>Unduh HTML</span>
+        </button>
+        <button id="btnEmbedGuide" type="button"
+          class="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#3c4043] bg-[#f1f3f4] hover:bg-[#e8eaed] rounded-md transition-colors">
+          <i data-lucide="globe" class="w-4 h-4"></i>
+          <span>Panduan Sites</span>
+        </button>
+        <button id="btnSyncNow" type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium text-white bg-[#1a73e8] hover:bg-[#1765cc] active:bg-[#1558b0] rounded-md shadow-sm transition-colors">
+          <i id="syncIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>Sinkronkan Data</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Banner Biru Google Sites -->
+  <section class="gs-hero text-white relative overflow-hidden">
+    <div class="absolute inset-0 opacity-10 pointer-events-none"
+      style="background-image: radial-gradient(circle at 20% 50%, #ffffff 1px, transparent 1px); background-size: 24px 24px;">
+    </div>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/15 text-xs font-medium text-white/95 mb-3">
+          <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+          <span>Terhubung Langsung ke Google Sheets (Master Produk)</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-normal tracking-tight mb-2">
+          Monitoring Master Produk
+        </h1>
+        <p class="text-sm sm:text-base text-blue-100 leading-relaxed">
+          Data ditarik otomatis dari Google Sheets <strong>Master Produk</strong> (tab <code>PRODUK</code>). Klik <strong>Sinkronkan Data</strong> kapan saja untuk memuat pembaruan terbaru.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <a id="linkOpenSheet" href="https://docs.google.com/spreadsheets/d/1_DlK7vpkkVM0y0lFTdpkAe7zc04Lo7QS4oH8E3dXnl8/edit" target="_blank" rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#1a73e8] bg-white hover:bg-blue-50 rounded-md shadow-sm transition-colors">
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+          <span>Buka Google Sheets</span>
+        </a>
+        <button id="btnUploadManualBanner" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium text-white bg-white/15 hover:bg-white/25 rounded-md transition-colors">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>Upload CSV Cadangan</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 bg-[#f8f9fa]">
+    <!-- Status Loading / Panduan Izin Akses -->
+    <section id="statusState" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div class="gs-card p-6 sm:p-10 text-center">
+        <!-- Indikator Loading -->
+        <div id="loadingBox" class="max-w-xl mx-auto py-6">
+          <div class="w-14 h-14 mx-auto rounded-full bg-[#e8f0fe] text-[#1a73e8] flex items-center justify-center mb-4">
+            <i data-lucide="loader-2" class="w-7 h-7 animate-spin-fast"></i>
+          </div>
+          <h2 class="text-lg sm:text-xl font-medium text-[#202124] mb-2">Memuat Data dari Google Sheets...</h2>
+          <p id="loadingSubtext" class="text-sm text-[#5f6368]">
+            Mengambil baris produk dari tab <strong>PRODUK</strong>. Untuk dataset besar (ratusan ribu baris), proses ini memerlukan beberapa detik.
+          </p>
+        </div>
+
+        <!-- Kotak Error / Panduan Izin Berbagi -->
+        <div id="errorBox" class="hidden max-w-2xl mx-auto text-left bg-[#fce8e6]/60 border border-[#f6aea9] rounded-xl p-6 sm:p-8">
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-full bg-[#fce8e6] text-[#c5221f] flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <div class="space-y-3 flex-1">
+              <h3 class="text-base sm:text-lg font-medium text-[#a50e0e]">Gagal Mengambil Data Otomatis dari Google Sheets</h3>
+              <p id="errorDetailText" class="text-sm text-[#3c4043] leading-relaxed">
+                Pastikan akses berbagi Google Sheets sudah diatur agar dapat dibaca oleh halaman web ini.
+              </p>
+              <div class="bg-white rounded-lg p-4 border border-[#dadce0] text-xs sm:text-sm text-[#3c4043] space-y-2">
+                <p class="font-medium text-[#202124]">Cara Mengaktifkan Akses Baca Google Sheets:</p>
+                <ol class="list-decimal pl-5 space-y-1">
+                  <li>Buka file <a href="https://docs.google.com/spreadsheets/d/1_DlK7vpkkVM0y0lFTdpkAe7zc04Lo7QS4oH8E3dXnl8/edit" target="_blank" rel="noopener noreferrer" class="text-[#1a73e8] underline font-medium">Master Produk di Google Sheets</a>.</li>
+                  <li>Klik tombol <strong>Bagikan (Share)</strong> di pojok kanan atas.</li>
+                  <li>Pada bagian <em>Akses umum</em>, ubah menjadi <strong>Siapa saja yang memiliki link (Anyone with the link)</strong> sebagai <strong>Pelihat (Viewer)</strong>.</li>
+                  <li>Kembali ke halaman ini lalu klik <strong>Coba Sinkronkan Lagi</strong>.</li>
+                </ol>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5 pt-2">
+                <button id="btnRetryFetch" type="button"
+                  class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#1a73e8] hover:bg-[#1765cc] rounded-md transition-colors">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                  <span>Coba Sinkronkan Lagi</span>
+                </button>
+                <button id="btnUploadFallback" type="button"
+                  class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium text-[#3c4043] bg-white border border-[#dadce0] hover:bg-[#f1f3f4] rounded-md transition-colors">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  <span>Atau Upload File CSV Manual</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Konten Dashboard (Tersembunyi hingga data berhasil dimuat) -->
+    <div id="dashboardContent" class="hidden">
+      <!-- Band 1: Status Sumber & Pengaturan Kolom -->
+      <section class="bg-white border-b border-[#dadce0]">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-[#e6f4ea] text-[#137333] flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="fileNameBadge" class="text-sm font-medium text-[#202124]">Master Produk (PRODUK)</span>
+                  <span id="fileSourceBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333]">Google Sheets Live</span>
+                </div>
+                <p id="fileUpdatedText" class="text-xs text-[#5f6368] mt-0.5">-</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full lg:w-auto">
+              <div>
+                <label for="categoryColSelect" class="block text-[11px] font-medium uppercase tracking-wider text-[#5f6368] mb-1">
+                  Kelompok / Kategori Grafik
+                </label>
+                <select id="categoryColSelect"
+                  class="w-full sm:w-52 text-sm bg-[#f8f9fa] border border-[#dadce0] rounded-md px-3 py-1.5 text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1a73e8]">
+                </select>
+              </div>
+              <div>
+                <label for="metricColSelect" class="block text-[11px] font-medium uppercase tracking-wider text-[#5f6368] mb-1">
+                  Kolom Angka (Opsional)
+                </label>
+                <select id="metricColSelect"
+                  class="w-full sm:w-52 text-sm bg-[#f8f9fa] border border-[#dadce0] rounded-md px-3 py-1.5 text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1a73e8]">
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Band 2: Ringkasan KPI & Grafik Analitik -->
+      <section id="analyticsSection" class="bg-[#f8f9fa] border-b border-[#dadce0]">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-medium text-[#202124]">Ringkasan &amp; Analitik</h2>
+          </div>
+
+          <!-- 4 Kartu KPI -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="gs-card p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium uppercase tracking-wider text-[#5f6368]">Total Produk</span>
+                <span class="p-2 rounded-full bg-[#e8f0fe] text-[#1a73e8]"><i data-lucide="boxes" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiTotalRows" class="text-2xl font-semibold text-[#202124]">0</div>
+              <p id="kpiFilteredNote" class="text-xs text-[#5f6368] mt-1">Baris data aktif</p>
+            </div>
+
+            <div class="gs-card p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span id="kpiCatLabel" class="text-xs font-medium uppercase tracking-wider text-[#5f6368]">Divisi Unik</span>
+                <span class="p-2 rounded-full bg-[#fef7e0] text-[#b06000]"><i data-lucide="layers" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiUniqueCats" class="text-2xl font-semibold text-[#202124]">0</div>
+              <p id="kpiTopCatNote" class="text-xs text-[#5f6368] mt-1 truncate">-</p>
+            </div>
+
+            <div class="gs-card p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span id="kpiSumLabel" class="text-xs font-medium uppercase tracking-wider text-[#5f6368]">Merk Unik</span>
+                <span class="p-2 rounded-full bg-[#e6f4ea] text-[#137333]"><i data-lucide="award" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiMetricSum" class="text-2xl font-semibold text-[#202124]">0</div>
+              <p id="kpiMetricAvg" class="text-xs text-[#5f6368] mt-1">-</p>
+            </div>
+
+            <div class="gs-card p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium uppercase tracking-wider text-[#5f6368]">Kelengkapan Data</span>
+                <span class="p-2 rounded-full bg-[#e4f7fb] text-[#007b83]"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpiCompleteness" class="text-2xl font-semibold text-[#202124]">0%</div>
+              <p id="kpiColCount" class="text-xs text-[#5f6368] mt-1 truncate">0 kolom terdeteksi</p>
+            </div>
+          </div>
+
+          <!-- Baris Grafik -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="gs-card p-5">
+              <div class="mb-4">
+                <h3 id="chart1Title" class="text-sm font-medium text-[#202124]">Distribusi per Divisi</h3>
+                <p class="text-xs text-[#5f6368]">10 kelompok terbanyak berdasarkan jumlah item</p>
+              </div>
+              <div class="relative h-72">
+                <canvas id="categoryChart"></canvas>
+              </div>
+            </div>
+
+            <div class="gs-card p-5">
+              <div class="mb-4">
+                <h3 id="chart2Title" class="text-sm font-medium text-[#202124]">Proporsi Kelompok</h3>
+                <p id="chart2Subtitle" class="text-xs text-[#5f6368]">Sebaran produk per kelompok utama</p>
+              </div>
+              <div class="relative h-72">
+                <canvas id="metricChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Band 3: Pencarian, Filter & Tabel Katalog Produk -->
+      <section id="tableSection" class="bg-white">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div class="gs-card overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-[#dadce0] flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <h3 class="text-base font-medium text-[#202124]">Katalog &amp; Daftar Produk</h3>
+                <p id="tableSummaryText" class="text-xs text-[#5f6368]">Menampilkan semua baris</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div class="relative flex-1 sm:flex-initial">
+                  <i data-lucide="search" class="w-4 h-4 text-[#80868b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input id="searchInput" type="text" placeholder="Cari PLU, deskripsi, merk, kategori..."
+                    class="w-full sm:w-64 pl-9 pr-3 py-2 text-sm bg-[#f8f9fa] border border-[#dadce0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#1a73e8]" />
+                </div>
+
+                <select id="filterCategoryValue"
+                  class="text-sm bg-[#f8f9fa] border border-[#dadce0] rounded-md px-3 py-2 text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1a73e8] max-w-[210px]">
+                  <option value="">Semua Kelompok</option>
+                </select>
+
+                <!-- Toggle Tampilan Tabel vs Galeri Produk -->
+                <div class="inline-flex rounded-md border border-[#dadce0] bg-[#f8f9fa] p-0.5" role="group" aria-label="Mode Tampilan Katalog">
+                  <button id="btnViewTable" type="button" title="Tampilan Tabel"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded bg-white text-[#1a73e8] shadow-xs transition-colors">
+                    <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Tabel</span>
+                  </button>
+                  <button id="btnViewGrid" type="button" title="Tampilan Galeri Kartu Produk"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded text-[#5f6368] hover:text-[#202124] transition-colors">
+                    <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Galeri</span>
+                  </button>
+                </div>
+
+                <button id="btnExportCsv" type="button"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-[#3c4043] bg-[#f1f3f4] hover:bg-[#e8eaed] rounded-md transition-colors">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                  <span>Ekspor Filter</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Kontainer Tampilan Tabel -->
+            <div id="tableViewContainer" class="overflow-x-auto table-scroll">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead id="tableHead" class="bg-[#f8f9fa] border-b border-[#dadce0] text-xs font-medium uppercase tracking-wider text-[#5f6368]">
+                </thead>
+                <tbody id="tableBody" class="divide-y divide-[#f1f3f4]">
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Kontainer Tampilan Galeri Kartu Produk -->
+            <div id="gridViewContainer" class="hidden p-4 sm:p-5 bg-[#f8f9fa]/60">
+              <div id="productGridBody" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              </div>
+            </div>
+
+            <!-- Pagination -->
+            <div class="px-4 sm:px-5 py-3.5 border-t border-[#dadce0] bg-[#f8f9fa] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#5f6368]">
+              <div class="flex items-center gap-2">
+                <span>Baris per halaman:</span>
+                <select id="pageSizeSelect" class="bg-white border border-[#dadce0] rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-[#1a73e8]">
+                  <option value="25" selected>25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="250">250</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="pageInfoText">Halaman 1 dari 1</span>
+                <div class="flex items-center gap-1">
+                  <button id="btnPrevPage" type="button"
+                    class="px-2.5 py-1 rounded border border-[#dadce0] bg-white hover:bg-[#f1f3f4] disabled:opacity-40 disabled:cursor-not-allowed">
+                    Sebelumnya
+                  </button>
+                  <button id="btnNextPage" type="button"
+                    class="px-2.5 py-1 rounded border border-[#dadce0] bg-white hover:bg-[#f1f3f4] disabled:opacity-40 disabled:cursor-not-allowed">
+                    Berikutnya
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Footer Bergaya Google Sites -->
+  <footer class="bg-[#f1f3f4] border-t border-[#dadce0] py-5 text-xs text-[#5f6368]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>Portal Master Produk • Sumber Data: Google Sheets (Master Produk)</span>
+      <span>Klik <strong>Sinkronkan Data</strong> untuk memuat pembaruan dari spreadsheet</span>
+    </div>
+  </footer>
+
+  <!-- Modal Pengaturan Sumber Google Sheets -->
+  <div id="configModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg max-w-lg w-full shadow-xl border border-[#dadce0] overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#dadce0] flex items-center justify-between">
+        <h3 class="text-base font-medium text-[#202124]">Pengaturan Sumber Google Sheets</h3>
+        <button id="btnCloseConfigModal" type="button" class="p-1.5 rounded-full text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4]">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm text-[#3c4043]">
+        <div>
+          <label for="inputSheetUrl" class="block text-xs font-medium text-[#202124] mb-1">Link atau ID Google Sheets</label>
+          <input id="inputSheetUrl" type="text"
+            class="w-full px-3 py-2 text-xs sm:text-sm bg-[#f8f9fa] border border-[#dadce0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#1a73e8]" />
+        </div>
+        <div>
+          <label for="inputSheetName" class="block text-xs font-medium text-[#202124] mb-1">Nama Tab / Sheet</label>
+          <input id="inputSheetName" type="text" placeholder="PRODUK"
+            class="w-full px-3 py-2 text-xs sm:text-sm bg-[#f8f9fa] border border-[#dadce0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#1a73e8]" />
+        </div>
+        <p class="text-xs text-[#5f6368]">
+          Catatan: File Google Sheets harus memiliki izin berbagi <strong>"Siapa saja yang memiliki link" (Viewer)</strong> agar dapat dibaca otomatis oleh portal ini.
+        </p>
+      </div>
+      <div class="px-5 py-3.5 bg-[#f8f9fa] border-t border-[#dadce0] flex items-center justify-between gap-2">
+        <button id="btnResetDefaultSheet" type="button"
+          class="px-3 py-2 text-xs font-medium text-[#5f6368] hover:text-[#202124]">
+          Kembalikan Default
+        </button>
+        <button id="btnSaveAndSync" type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1a73e8] hover:bg-[#1765cc] rounded-md transition-colors">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>Simpan &amp; Sinkronkan</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Panduan Embed Google Sites -->
+  <div id="embedModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg max-w-lg w-full shadow-xl border border-[#dadce0] overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#dadce0] flex items-center justify-between">
+        <h3 class="text-base font-medium text-[#202124]">Cara Pasang di Google Sites atau Simpan Lokal</h3>
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-full text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4]">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-sm text-[#3c4043]">
+        <p class="font-medium text-[#202124]">1. Pastikan Google Sheets Dapat Diakses:</p>
+        <p>Atur akses berbagi spreadsheet <strong>Master Produk</strong> menjadi <em>Siapa saja yang memiliki link (Pelihat)</em>.</p>
+        <p class="font-medium text-[#202124] pt-1">2. Pasang di Google Sites:</p>
+        <ol class="list-decimal pl-5 space-y-1.5">
+          <li>Buka halaman <strong>Google Sites</strong> Anda.</li>
+          <li>Pilih <strong>Sisipkan (Insert)</strong> &rarr; <strong>Sematkan (Embed)</strong> &rarr; tab <strong>Sematkan kode</strong>.</li>
+          <li>Klik <strong>Salin Kode HTML</strong> di bawah ini, tempel ke kotak kode, lalu klik <strong>Sisipkan</strong>.</li>
+        </ol>
+      </div>
+      <div class="px-5 py-3.5 bg-[#f8f9fa] border-t border-[#dadce0] flex items-center justify-end gap-2">
+        <button id="btnCopyHtml" type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1a73e8] hover:bg-[#1765cc] rounded-md transition-colors">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          <span>Salin Kode HTML</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Lightbox Pratinjau Gambar & Detail Produk -->
+  <div id="imagePreviewModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-3xl w-full shadow-2xl border border-[#dadce0] overflow-hidden flex flex-col md:flex-row max-h-[90vh]">
+      <!-- Area Foto Produk -->
+      <div class="md:w-1/2 bg-[#f8f9fa] border-b md:border-b-0 md:border-r border-[#dadce0] p-6 flex items-center justify-center relative min-h-[260px]">
+        <img id="previewModalImg" src="" alt="Pratinjau Produk" referrerpolicy="no-referrer"
+          class="max-h-80 w-auto object-contain rounded-lg bg-white p-3 border border-[#e8eaed] shadow-xs" />
+        <div id="previewModalFallback" class="hidden flex-col items-center justify-center text-[#80868b] gap-2 p-8 text-center">
+          <div class="w-16 h-16 rounded-full bg-[#e8eaed] flex items-center justify-center">
+            <i data-lucide="image-off" class="w-8 h-8"></i>
+          </div>
+          <span class="text-xs font-medium">Gambar tidak tersedia atau gagal dimuat</span>
+        </div>
+      </div>
+
+      <!-- Area Informasi Produk -->
+      <div class="md:w-1/2 flex flex-col justify-between overflow-y-auto">
+        <div class="p-5 sm:p-6 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span id="previewModalPluBadge" class="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#e8f0fe] text-[#1a73e8] mb-1.5">
+                PLU: -
+              </span>
+              <h3 id="previewModalTitle" class="text-base sm:text-lg font-semibold text-[#202124] leading-snug">
+                Detail Produk
+              </h3>
+            </div>
+            <button id="btnCloseImageModal" type="button" class="p-1.5 rounded-full text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4] shrink-0">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <div id="previewModalMetaList" class="divide-y divide-[#f1f3f4] border-t border-b border-[#f1f3f4] text-xs sm:text-sm">
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-[#f8f9fa] border-t border-[#dadce0] flex items-center justify-between gap-2">
+          <a id="previewModalOpenRaw" href="#" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1a73e8] bg-[#e8f0fe] hover:bg-[#d2e3fc] rounded-md transition-colors">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>Buka Link Gambar Asli</span>
+          </a>
+          <button id="btnDoneImageModal" type="button"
+            class="px-4 py-2 text-xs font-medium text-[#3c4043] bg-white border border-[#dadce0] hover:bg-[#f1f3f4] rounded-md transition-colors">
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifikasi Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-[#202124] text-white text-xs sm:text-sm px-4 py-3 rounded-lg shadow-lg flex items-center gap-2.5">
+    <i data-lucide="info" class="w-4 h-4 text-[#8ab4f8] shrink-0"></i>
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    const DEFAULT_SHEET_ID = '1_DlK7vpkkVM0y0lFTdpkAe7zc04Lo7QS4oH8E3dXnl8';
+    const DEFAULT_SHEET_NAME = 'PRODUK';
+    const CONFIG_STORAGE_KEY = 'portal_master_produk_gsheet_cfg_v1';
+
+    const state = {
+      sheetId: DEFAULT_SHEET_ID,
+      sheetName: DEFAULT_SHEET_NAME,
+      headers: [],
+      rows: [],
+      filteredRows: [],
+      sourceLabel: 'Google Sheets (PRODUK)',
+      updatedAt: '',
+      categoryCol: '',
+      metricCol: '',
+      imageCol: '',
+      viewMode: 'table', // 'table' | 'grid'
+      searchQuery: '',
+      filterCategoryVal: '',
+      sortCol: '',
+      sortDir: 'asc',
+      page: 1,
+      pageSize: 25,
+      activeNav: 'all',
+      isFetching: false,
+      charts: {
+        category: null,
+        metric: null
+      }
+    };
+
+    const el = {
+      csvFileInput: document.getElementById('csvFileInput'),
+      btnSyncNow: document.getElementById('btnSyncNow'),
+      syncIcon: document.getElementById('syncIcon'),
+      btnRetryFetch: document.getElementById('btnRetryFetch'),
+      btnUploadManualBanner: document.getElementById('btnUploadManualBanner'),
+      btnUploadFallback: document.getElementById('btnUploadFallback'),
+      btnDownloadLocal: document.getElementById('btnDownloadLocal'),
+      btnSheetConfig: document.getElementById('btnSheetConfig'),
+      configModal: document.getElementById('configModal'),
+      btnCloseConfigModal: document.getElementById('btnCloseConfigModal'),
+      inputSheetUrl: document.getElementById('inputSheetUrl'),
+      inputSheetName: document.getElementById('inputSheetName'),
+      btnResetDefaultSheet: document.getElementById('btnResetDefaultSheet'),
+      btnSaveAndSync: document.getElementById('btnSaveAndSync'),
+      linkOpenSheet: document.getElementById('linkOpenSheet'),
+      btnEmbedGuide: document.getElementById('btnEmbedGuide'),
+      embedModal: document.getElementById('embedModal'),
+      btnCloseModal: document.getElementById('btnCloseModal'),
+      btnCopyHtml: document.getElementById('btnCopyHtml'),
+      statusState: document.getElementById('statusState'),
+      loadingBox: document.getElementById('loadingBox'),
+      loadingSubtext: document.getElementById('loadingSubtext'),
+      errorBox: document.getElementById('errorBox'),
+      errorDetailText: document.getElementById('errorDetailText'),
+      dashboardContent: document.getElementById('dashboardContent'),
+      analyticsSection: document.getElementById('analyticsSection'),
+      tableSection: document.getElementById('tableSection'),
+      headerSubtitle: document.getElementById('headerSubtitle'),
+      fileNameBadge: document.getElementById('fileNameBadge'),
+      fileSourceBadge: document.getElementById('fileSourceBadge'),
+      fileUpdatedText: document.getElementById('fileUpdatedText'),
+      categoryColSelect: document.getElementById('categoryColSelect'),
+      metricColSelect: document.getElementById('metricColSelect'),
+      kpiTotalRows: document.getElementById('kpiTotalRows'),
+      kpiFilteredNote: document.getElementById('kpiFilteredNote'),
+      kpiCatLabel: document.getElementById('kpiCatLabel'),
+      kpiUniqueCats: document.getElementById('kpiUniqueCats'),
+      kpiTopCatNote: document.getElementById('kpiTopCatNote'),
+      kpiSumLabel: document.getElementById('kpiSumLabel'),
+      kpiMetricSum: document.getElementById('kpiMetricSum'),
+      kpiMetricAvg: document.getElementById('kpiMetricAvg'),
+      kpiCompleteness: document.getElementById('kpiCompleteness'),
+      kpiColCount: document.getElementById('kpiColCount'),
+      chart1Title: document.getElementById('chart1Title'),
+      chart2Title: document.getElementById('chart2Title'),
+      chart2Subtitle: document.getElementById('chart2Subtitle'),
+      searchInput: document.getElementById('searchInput'),
+      filterCategoryValue: document.getElementById('filterCategoryValue'),
+      btnExportCsv: document.getElementById('btnExportCsv'),
+      tableSummaryText: document.getElementById('tableSummaryText'),
+      btnViewTable: document.getElementById('btnViewTable'),
+      btnViewGrid: document.getElementById('btnViewGrid'),
+      tableViewContainer: document.getElementById('tableViewContainer'),
+      gridViewContainer: document.getElementById('gridViewContainer'),
+      productGridBody: document.getElementById('productGridBody'),
+      tableHead: document.getElementById('tableHead'),
+      tableBody: document.getElementById('tableBody'),
+      imagePreviewModal: document.getElementById('imagePreviewModal'),
+      previewModalImg: document.getElementById('previewModalImg'),
+      previewModalFallback: document.getElementById('previewModalFallback'),
+      previewModalPluBadge: document.getElementById('previewModalPluBadge'),
+      previewModalTitle: document.getElementById('previewModalTitle'),
+      previewModalMetaList: document.getElementById('previewModalMetaList'),
+      previewModalOpenRaw: document.getElementById('previewModalOpenRaw'),
+      btnCloseImageModal: document.getElementById('btnCloseImageModal'),
+      btnDoneImageModal: document.getElementById('btnDoneImageModal'),
+      pageSizeSelect: document.getElementById('pageSizeSelect'),
+      pageInfoText: document.getElementById('pageInfoText'),
+      btnPrevPage: document.getElementById('btnPrevPage'),
+      btnNextPage: document.getElementById('btnNextPage'),
+      toast: document.getElementById('toast'),
+      toastMsg: document.getElementById('toastMsg')
+    };
+
+    let toastTimer = null;
+    function showToast(message) {
+      el.toastMsg.textContent = message;
+      el.toast.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.add('hidden');
+      }, 3800);
+    }
+
+    function extractSpreadsheetId(input) {
+      const trimmed = (input || '').trim();
+      const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (match) return match[1];
+      return trimmed || DEFAULT_SHEET_ID;
+    }
+
+    function setActiveNav(navKey) {
+      state.activeNav = navKey;
+      document.querySelectorAll('.gs-nav-link').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === navKey);
+      });
+      if (!state.rows.length) return;
+      if (navKey === 'all') {
+        el.analyticsSection.classList.remove('hidden');
+        el.tableSection.classList.remove('hidden');
+      } else if (navKey === 'analytics') {
+        el.analyticsSection.classList.remove('hidden');
+        el.tableSection.classList.add('hidden');
+      } else if (navKey === 'table') {
+        el.analyticsSection.classList.add('hidden');
+        el.tableSection.classList.remove('hidden');
+      }
+    }
+
+    function detectDelimiter(text) {
+      const sampleLines = text.split(/\r?\n/).slice(0, 5).filter(l => l.trim().length > 0);
+      const candidates = [',', ';', '\t', '|'];
+      let bestDelim = ',';
+      let bestScore = -1;
+      for (const delim of candidates) {
+        const counts = sampleLines.map(line => {
+          let inQuotes = false;
+          let count = 0;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') inQuotes = !inQuotes;
+            else if (ch === delim && !inQuotes) count++;
+          }
+          return count;
+        });
+        const minCount = Math.min(...counts);
+        const totalCount = counts.reduce((a, b) => a + b, 0);
+        if (minCount > 0 && totalCount > bestScore) {
+          bestScore = totalCount;
+          bestDelim = delim;
+        }
+      }
+      return bestDelim;
+    }
+
+    function parseCSV(rawText) {
+      const cleanText = rawText.replace(/^\uFEFF/, '');
+      if (!cleanText.trim()) {
+        return { headers: [], rows: [] };
+      }
+      const delimiter = detectDelimiter(cleanText);
+      const records = [];
+      let currentRow = [];
+      let currentVal = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < cleanText.length; i++) {
+        const ch = cleanText[i];
+        const next = cleanText[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            currentVal += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            currentVal += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delimiter) {
+            currentRow.push(currentVal.trim());
+            currentVal = '';
+          } else if (ch === '\r' && next === '\n') {
+            currentRow.push(currentVal.trim());
+            records.push(currentRow);
+            currentRow = [];
+            currentVal = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            currentRow.push(currentVal.trim());
+            records.push(currentRow);
+            currentRow = [];
+            currentVal = '';
+          } else {
+            currentVal += ch;
+          }
+        }
+      }
+      if (currentVal.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentVal.trim());
+        records.push(currentRow);
+      }
+
+      const nonEmpty = records.filter(r => r.some(cell => cell !== ''));
+      if (nonEmpty.length === 0) {
+        return { headers: [], rows: [] };
+      }
+
+      const rawHeaders = nonEmpty[0];
+      const headers = rawHeaders.map((h, idx) => h || `Kolom_${idx + 1}`);
+      const rows = nonEmpty.slice(1).map(r => {
+        const obj = {};
+        for (let idx = 0; idx < headers.length; idx++) {
+          obj[headers[idx]] = r[idx] !== undefined ? r[idx] : '';
+        }
+        return obj;
+      });
+
+      return { headers, rows };
+    }
+
+    function parseNumericValue(val) {
+      if (val === null || val === undefined) return NaN;
+      const str = String(val).trim();
+      if (!str) return NaN;
+      let cleaned = str.replace(/^(rp|idr|usd|\$)\s*/i, '').replace(/\s+/g, '');
+      if (!/^-?[\d.,]+$/.test(cleaned)) return NaN;
+
+      const dotCount = (cleaned.match(/\./g) || []).length;
+      const commaCount = (cleaned.match(/,/g) || []).length;
+
+      if (dotCount > 0 && commaCount > 0) {
+        if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+          cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+        } else {
+          cleaned = cleaned.replace(/,/g, '');
+        }
+      } else if (dotCount > 1) {
+        cleaned = cleaned.replace(/\./g, '');
+      } else if (commaCount > 1) {
+        cleaned = cleaned.replace(/,/g, '');
+      } else if (commaCount === 1) {
+        const parts = cleaned.split(',');
+        cleaned = parts[1].length === 3 ? cleaned.replace(',', '') : cleaned.replace(',', '.');
+      } else if (dotCount === 1) {
+        const parts = cleaned.split('.');
+        if (parts[1].length === 3 && parts[0].length >= 1) {
+          cleaned = cleaned.replace('.', '');
+        }
+      }
+
+      const num = Number(cleaned);
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function formatNumber(num) {
+      if (!Number.isFinite(num)) return '-';
+      return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(num);
+    }
+
+    function isImageColumnName(colName) {
+      return /^(gambar|image|images|foto|photo|img|thumbnail|thumb|picture|pic|url_gambar|link_gambar)$/i.test(String(colName || '').trim());
+    }
+
+    function isValidImageUrl(val) {
+      const str = String(val || '').trim();
+      if (!str) return false;
+      if (!/^https?:\/\//i.test(str)) return false;
+      return /\.(jpg|jpeg|png|webp|gif|svg|avif|bmp)(\?.*)?$/i.test(str) ||
+             /(cdn-klik|klikindomaret|googleusercontent|drive\.google|cloudinary|imgur|unsplash)/i.test(str);
+    }
+
+    function normalizeImageUrl(val) {
+      const str = String(val || '').trim();
+      if (!str) return '';
+      // Konversi otomatis tautan Google Drive file/d/... menjadi tautan tampilan langsung
+      const driveMatch = str.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveMatch) {
+        return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w600`;
+      }
+      return str;
+    }
+
+    function analyzeColumns(headers, rows) {
+      const sample = rows.slice(0, 150);
+      const colStats = headers.map(h => {
+        let nonEmpty = 0;
+        let numericCount = 0;
+        let imageUrlCount = 0;
+        const distinct = new Set();
+        for (const r of sample) {
+          const v = r[h];
+          if (v !== '' && v !== undefined && v !== null) {
+            nonEmpty++;
+            distinct.add(v);
+            if (!Number.isNaN(parseNumericValue(v))) {
+              numericCount++;
+            }
+            if (isValidImageUrl(v)) {
+              imageUrlCount++;
+            }
+          }
+        }
+        const isIdCol = /^(no|plu|kode|code|id|sku|barcode)$/i.test(h.trim());
+        const isImgCol = isImageColumnName(h) || (nonEmpty > 0 && imageUrlCount / nonEmpty >= 0.5);
+        const isUrlCol = isImgCol || /url|link|website|http/i.test(h.trim());
+        const isNumeric = !isIdCol && !isUrlCol && nonEmpty > 0 && numericCount / nonEmpty >= 0.75;
+        return {
+          name: h,
+          isNumeric,
+          isIdCol,
+          isImgCol,
+          isUrlCol,
+          distinctCount: distinct.size,
+          nonEmpty
+        };
+      });
+
+      const catPriority = /^(divisi|departemen|kategori|modul|merk|category|jenis|grup|group|brand|status)$/i;
+      const metricPriority = /stok|stock|qty|jumlah|harga|price|nilai|value|total|hpp|modal|jual/i;
+
+      const textCols = colStats.filter(c => !c.isNumeric && !c.isIdCol && !c.isUrlCol && c.nonEmpty > 0);
+      const numCols = colStats.filter(c => c.isNumeric);
+      const imgColObj = colStats.find(c => isImageColumnName(c.name)) || colStats.find(c => c.isImgCol);
+
+      let bestCat = '';
+      const exactDivisi = textCols.find(c => /^divisi$/i.test(c.name.trim()));
+      const catMatch = exactDivisi || textCols.find(c => catPriority.test(c.name.trim()) && c.distinctCount > 1);
+      if (catMatch) {
+        bestCat = catMatch.name;
+      } else {
+        const reasonableCat = textCols
+          .filter(c => c.distinctCount >= 2 && c.distinctCount <= 40)
+          .sort((a, b) => a.distinctCount - b.distinctCount)[0];
+        bestCat = reasonableCat ? reasonableCat.name : (textCols[0]?.name || headers[0] || '');
+      }
+
+      let bestMetric = '';
+      const metricMatch = numCols.find(c => metricPriority.test(c.name));
+      if (metricMatch) {
+        bestMetric = metricMatch.name;
+      } else {
+        bestMetric = numCols[0]?.name || '';
+      }
+
+      return {
+        bestCat,
+        bestMetric,
+        bestImageCol: imgColObj ? imgColObj.name : ''
+      };
+    }
+
+    function loadDataset(headers, rows, sourceLabel, isLiveSheet = true) {
+      if (!headers.length || !rows.length) {
+        throw new Error('Spreadsheet kosong atau tidak memiliki baris data.');
+      }
+
+      state.headers = headers;
+      state.rows = rows;
+      state.sourceLabel = sourceLabel;
+      state.updatedAt = new Date().toLocaleString('id-ID');
+      state.searchQuery = '';
+      state.filterCategoryVal = '';
+      state.sortCol = '';
+      state.sortDir = 'asc';
+      state.page = 1;
+
+      const { bestCat, bestMetric, bestImageCol } = analyzeColumns(headers, rows);
+      state.categoryCol = bestCat;
+      state.metricCol = bestMetric;
+      state.imageCol = bestImageCol;
+
+      populateColumnSelectors();
+      el.searchInput.value = '';
+      el.statusState.classList.add('hidden');
+      el.dashboardContent.classList.remove('hidden');
+      el.headerSubtitle.textContent = `${sourceLabel} • ${formatNumber(rows.length)} produk`;
+      el.fileNameBadge.textContent = sourceLabel;
+      el.fileSourceBadge.textContent = isLiveSheet ? 'Google Sheets Live' : 'File CSV Lokal';
+      el.fileSourceBadge.className = isLiveSheet
+        ? 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333]'
+        : 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#e8f0fe] text-[#1a73e8]';
+      el.fileUpdatedText.textContent = `Terakhir disinkronkan: ${state.updatedAt}`;
+
+      setActiveNav(state.activeNav);
+      applyFiltersAndRender();
+      lucide.createIcons();
+    }
+
+    async function fetchGoogleSheetData() {
+      if (state.isFetching) return;
+      state.isFetching = true;
+
+      el.syncIcon.classList.add('animate-spin-fast');
+      el.btnSyncNow.disabled = true;
+
+      if (!state.rows.length) {
+        el.statusState.classList.remove('hidden');
+        el.loadingBox.classList.remove('hidden');
+        el.errorBox.classList.add('hidden');
+      }
+      el.headerSubtitle.textContent = `Menyinkronkan tab "${state.sheetName}"...`;
+
+      const encodedSheet = encodeURIComponent(state.sheetName);
+      const tqUrl = `https://docs.google.com/spreadsheets/d/${state.sheetId}/gviz/tq?tqx=out:csv&sheet=${encodedSheet}&_t=${Date.now()}`;
+      const exportUrl = `https://docs.google.com/spreadsheets/d/${state.sheetId}/export?format=csv&_t=${Date.now()}`;
+
+      try {
+        let response = await fetch(tqUrl, { cache: 'no-store' });
+        if (!response.ok) {
+          response = await fetch(exportUrl, { cache: 'no-store' });
+        }
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} — Spreadsheet tidak dapat diakses secara publik.`);
+        }
+
+        const text = await response.text();
+        if (text.trim().startsWith('<!DOCTYPE html') || text.includes('accounts.google.com')) {
+          throw new Error('Google Sheets meminta login. Ubah izin berbagi file menjadi "Siapa saja yang memiliki link" (Pelihat).');
+        }
+
+        const parsed = parseCSV(text);
+        if (!parsed.headers.length || !parsed.rows.length) {
+          throw new Error(`Tab "${state.sheetName}" kosong atau nama tab tidak ditemukan.`);
+        }
+
+        loadDataset(parsed.headers, parsed.rows, `Master Produk (${state.sheetName})`, true);
+        showToast(`Berhasil memuat ${formatNumber(parsed.rows.length)} produk dari Google Sheets.`);
+      } catch (err) {
+        console.error('Google Sheets sync error:', err);
+        if (!state.rows.length) {
+          el.statusState.classList.remove('hidden');
+          el.loadingBox.classList.add('hidden');
+          el.errorBox.classList.remove('hidden');
+          el.errorDetailText.textContent = err.message || 'Gagal mengambil data dari Google Sheets.';
+          el.headerSubtitle.textContent = 'Gagal terhubung ke Google Sheets';
+        } else {
+          el.headerSubtitle.textContent = `${state.sourceLabel} • ${formatNumber(state.rows.length)} produk`;
+          showToast(`Gagal sinkronisasi: ${err.message}`);
+        }
+      } finally {
+        state.isFetching = false;
+        el.syncIcon.classList.remove('animate-spin-fast');
+        el.btnSyncNow.disabled = false;
+      }
+    }
+
+    function populateColumnSelectors() {
+      el.categoryColSelect.innerHTML = '';
+      state.headers.forEach(h => {
+        if (isImageColumnName(h) || /^(no|plu)$/i.test(h.trim())) return;
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = h;
+        if (h === state.categoryCol) opt.selected = true;
+        el.categoryColSelect.appendChild(opt);
+      });
+
+      el.metricColSelect.innerHTML = '<option value="">(Gunakan Hitungan Merk Unik)</option>';
+      state.headers.forEach(h => {
+        if (isImageColumnName(h) || /^(no|plu)$/i.test(h.trim())) return;
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = h;
+        if (h === state.metricCol) opt.selected = true;
+        el.metricColSelect.appendChild(opt);
+      });
+    }
+    function setCatalogViewMode(mode) {
+      state.viewMode = mode;
+      if (mode === 'grid') {
+        el.btnViewGrid.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded bg-white text-[#1a73e8] shadow-xs transition-colors';
+        el.btnViewTable.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded text-[#5f6368] hover:text-[#202124] transition-colors';
+        el.tableViewContainer.classList.add('hidden');
+        el.gridViewContainer.classList.remove('hidden');
+      } else {
+        el.btnViewTable.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded bg-white text-[#1a73e8] shadow-xs transition-colors';
+        el.btnViewGrid.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded text-[#5f6368] hover:text-[#202124] transition-colors';
+        el.gridViewContainer.classList.add('hidden');
+        el.tableViewContainer.classList.remove('hidden');
+      }
+      renderTable();
+    }
+
+    function openProductImageModal(row) {
+      const imgCol = state.imageCol;
+      const rawUrl = imgCol ? String(row[imgCol] || '').trim() : '';
+      const displayUrl = normalizeImageUrl(rawUrl);
+
+      const pluKey = state.headers.find(h => /^plu$/i.test(h.trim()));
+      const descKey = state.headers.find(h => /^(deskripsi|nama|produk|description|title)$/i.test(h.trim()));
+
+      el.previewModalPluBadge.textContent = pluKey && row[pluKey] ? `PLU: ${row[pluKey]}` : 'Detail Item';
+      el.previewModalTitle.textContent = descKey && row[descKey] ? row[descKey] : 'Detail Produk';
+
+      if (displayUrl) {
+        el.previewModalImg.src = displayUrl;
+        el.previewModalImg.classList.remove('hidden');
+        el.previewModalFallback.classList.add('hidden');
+        el.previewModalFallback.classList.remove('flex');
+        el.previewModalOpenRaw.href = rawUrl;
+        el.previewModalOpenRaw.classList.remove('pointer-events-none', 'opacity-40');
+      } else {
+        el.previewModalImg.src = '';
+        el.previewModalImg.classList.add('hidden');
+        el.previewModalFallback.classList.remove('hidden');
+        el.previewModalFallback.classList.add('flex');
+        el.previewModalOpenRaw.href = '#';
+        el.previewModalOpenRaw.classList.add('pointer-events-none', 'opacity-40');
+      }
+
+      el.previewModalMetaList.innerHTML = '';
+      state.headers.forEach(h => {
+        if (h === imgCol || h === descKey) return;
+        const div = document.createElement('div');
+        div.className = 'py-2 flex items-center justify-between gap-4';
+        const label = document.createElement('span');
+        label.className = 'text-[#5f6368] font-medium capitalize';
+        label.textContent = h;
+        const val = document.createElement('span');
+        val.className = 'text-[#202124] font-medium text-right';
+        val.textContent = row[h] !== undefined && row[h] !== '' ? row[h] : '-';
+        div.appendChild(label);
+        div.appendChild(val);
+        el.previewModalMetaList.appendChild(div);
+      });
+
+      el.imagePreviewModal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function createThumbnailElement(rawUrl, altText, sizeClass = 'w-12 h-12') {
+      const normalized = normalizeImageUrl(rawUrl);
+      const wrapper = document.createElement('div');
+      wrapper.className = `${sizeClass} rounded-md border border-[#dadce0] bg-white flex items-center justify-center overflow-hidden shrink-0 relative group`;
+
+      if (!normalized) {
+        wrapper.innerHTML = `<i data-lucide="package" class="w-5 h-5 text-[#9aa0a6]"></i>`;
+        return wrapper;
+      }
+
+      const img = document.createElement('img');
+      img.src = normalized;
+      img.alt = altText || 'Produk';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.className = 'w-full h-full object-contain p-0.5 transition-transform duration-200 group-hover:scale-110';
+
+      img.onerror = () => {
+        wrapper.innerHTML = `<i data-lucide="image-off" class="w-5 h-5 text-[#9aa0a6]"></i>`;
+        if (window.lucide) lucide.createIcons({ nodes: [wrapper] });
+      };
+
+      wrapper.appendChild(img);
+      return wrapper;
+    }
+
+    function renderTable() {
+      const headers = state.headers;
+      const rows = state.filteredRows;
+      const imgCol = state.imageCol;
+      const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+      const start = (state.page - 1) * state.pageSize;
+      const pageRows = rows.slice(start, start + state.pageSize);
+
+      el.tableSummaryText.textContent = rows.length > 0
+        ? `Menampilkan ${formatNumber(start + 1)}–${formatNumber(Math.min(start + state.pageSize, rows.length))} dari ${formatNumber(rows.length)} produk`
+        : 'Tidak ada data yang cocok dengan pencarian/filter';
+
+      el.pageInfoText.textContent = `Halaman ${formatNumber(state.page)} dari ${formatNumber(totalPages)}`;
+      el.btnPrevPage.disabled = state.page <= 1;
+      el.btnNextPage.disabled = state.page >= totalPages;
+
+      // Mode Tampilan Galeri Kartu Produk
+      if (state.viewMode === 'grid') {
+        renderProductGrid(pageRows);
+        return;
+      }
+
+      el.tableHead.innerHTML = '';
+      const trHead = document.createElement('tr');
+      headers.forEach(h => {
+        const th = document.createElement('th');
+        th.className = 'px-4 py-3 whitespace-nowrap cursor-pointer select-none hover:bg-[#e8eaed] transition-colors';
+        const isSorted = state.sortCol === h;
+        const arrow = isSorted ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+        th.textContent = h + arrow;
+        th.addEventListener('click', () => {
+          if (state.sortCol === h) {
+            state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.sortCol = h;
+            state.sortDir = 'asc';
+          }
+          state.page = 1;
+          applyFiltersAndRender();
+        });
+        trHead.appendChild(th);
+      });
+      el.tableHead.appendChild(trHead);
+
+      el.tableBody.innerHTML = '';
+      if (pageRows.length === 0) {
+        const trEmpty = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = Math.max(1, headers.length);
+        td.className = 'px-4 py-10 text-center text-[#80868b] text-sm';
+        td.textContent = 'Tidak ada data yang sesuai filter.';
+        trEmpty.appendChild(td);
+        el.tableBody.appendChild(trEmpty);
+        return;
+      }
+
+      const descCol = headers.find(h => /^(deskripsi|nama|produk)$/i.test(h.trim()));
+      const frag = document.createDocumentFragment();
+      pageRows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-[#f8f9fa] transition-colors';
+        headers.forEach(h => {
+          const td = document.createElement('td');
+          const rawVal = row[h] !== undefined && row[h] !== '' ? String(row[h]) : '';
+
+          if (h === imgCol || isValidImageUrl(rawVal)) {
+            td.className = 'px-4 py-2 whitespace-nowrap';
+            const btnThumb = document.createElement('button');
+            btnThumb.type = 'button';
+            btnThumb.title = rawVal ? 'Klik untuk memperbesar gambar & detail produk' : 'Klik untuk lihat detail produk';
+            btnThumb.className = 'inline-flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-[#1a73e8] rounded-md';
+            const thumb = createThumbnailElement(rawVal, descCol ? row[descCol] : 'Produk', 'w-12 h-12');
+            btnThumb.appendChild(thumb);
+            btnThumb.addEventListener('click', () => openProductImageModal(row));
+            td.appendChild(btnThumb);
+          } else {
+            td.className = 'px-4 py-2.5 text-[#3c4043] whitespace-nowrap max-w-xs truncate';
+            const displayVal = rawVal || '-';
+            td.textContent = displayVal;
+            td.title = displayVal;
+          }
+          tr.appendChild(td);
+        });
+        frag.appendChild(tr);
+      });
+      el.tableBody.appendChild(frag);
+      lucide.createIcons();
+    }
+
+    function renderProductGrid(pageRows) {
+      el.productGridBody.innerHTML = '';
+      if (pageRows.length === 0) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'col-span-full py-12 text-center text-[#80868b] text-sm';
+        emptyDiv.textContent = 'Tidak ada produk yang sesuai filter.';
+        el.productGridBody.appendChild(emptyDiv);
+        return;
+      }
+
+      const imgCol = state.imageCol;
+      const pluCol = state.headers.find(h => /^plu$/i.test(h.trim()));
+      const descCol = state.headers.find(h => /^(deskripsi|nama|produk)$/i.test(h.trim())) || state.headers[1];
+      const merkCol = state.headers.find(h => /^merk$/i.test(h.trim()));
+      const catCol = state.categoryCol || state.headers.find(h => /^(divisi|kategori)$/i.test(h.trim()));
+
+      const frag = document.createDocumentFragment();
+      pageRows.forEach(row => {
+        const rawImg = imgCol ? String(row[imgCol] || '').trim() : '';
+        const normalizedImg = normalizeImageUrl(rawImg);
+        const titleText = descCol && row[descCol] ? row[descCol] : '-';
+        const pluText = pluCol && row[pluCol] ? row[pluCol] : '';
+        const merkText = merkCol && row[merkCol] ? row[merkCol] : '';
+        const catText = catCol && row[catCol] ? row[catCol] : '';
+
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-[#dadce0] hover:border-[#1a73e8] rounded-lg overflow-hidden shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col group';
+        card.addEventListener('click', () => openProductImageModal(row));
+
+        // Area Gambar Kartu
+        const imgBox = document.createElement('div');
+        imgBox.className = 'h-40 bg-white border-b border-[#f1f3f4] p-3 flex items-center justify-center relative overflow-hidden';
+
+        if (normalizedImg) {
+          const img = document.createElement('img');
+          img.src = normalizedImg;
+          img.alt = titleText;
+          img.loading = 'lazy';
+          img.referrerPolicy = 'no-referrer';
+          img.className = 'max-h-full max-w-full object-contain transition-transform duration-200 group-hover:scale-105';
+          img.onerror = () => {
+            imgBox.innerHTML = `
+              <div class="flex flex-col items-center gap-1.5 text-[#9aa0a6]">
+                <i data-lucide="image-off" class="w-8 h-8"></i>
+                <span class="text-[10px]">Gambar tidak tersedia</span>
+              </div>`;
+            if (window.lucide) lucide.createIcons({ nodes: [imgBox] });
+          };
+          imgBox.appendChild(img);
+        } else {
+          imgBox.innerHTML = `
+            <div class="flex flex-col items-center gap-1.5 text-[#9aa0a6]">
+              <i data-lucide="package" class="w-8 h-8"></i>
+              <span class="text-[10px]">Belum ada foto</span>
+            </div>`;
+        }
+
+        if (pluText) {
+          const badge = document.createElement('span');
+          badge.className = 'absolute top-2 left-2 text-[10px] font-semibold px-2 py-0.5 rounded bg-[#f1f3f4]/95 text-[#3c4043] border border-[#dadce0]';
+          badge.textContent = pluText;
+          imgBox.appendChild(badge);
+        }
+
+        // Area Teks Kartu
+        const body = document.createElement('div');
+        body.className = 'p-3 flex-1 flex flex-col justify-between gap-2';
+
+        const topInfo = document.createElement('div');
+        if (merkText) {
+          const merkEl = document.createElement('p');
+          merkEl.className = 'text-[10px] font-semibold uppercase tracking-wider text-[#1a73e8] truncate mb-0.5';
+          merkEl.textContent = merkText;
+          topInfo.appendChild(merkEl);
+        }
+        const titleEl = document.createElement('h4');
+        titleEl.className = 'text-xs font-medium text-[#202124] line-clamp-2 leading-snug';
+        titleEl.textContent = titleText;
+        titleEl.title = titleText;
+        topInfo.appendChild(titleEl);
+
+        body.appendChild(topInfo);
+
+        if (catText) {
+          const footerTag = document.createElement('div');
+          footerTag.className = 'pt-1.5 border-t border-[#f1f3f4] flex items-center justify-between text-[10px] text-[#5f6368]';
+          footerTag.innerHTML = `<span class="truncate">${catText}</span><i data-lucide="maximize-2" class="w-3 h-3 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-[#1a73e8]"></i>`;
+          body.appendChild(footerTag);
+        }
+
+        card.appendChild(imgBox);
+        card.appendChild(body);
+        frag.appendChild(card);
+      });
+
+      el.productGridBody.appendChild(frag);
+      lucide.createIcons();
+    }
+
+    function populateCategoryFilterDropdown() {
+      const col = state.categoryCol;
+      const current = state.filterCategoryVal;
+      el.filterCategoryValue.innerHTML = `<option value="">Semua ${col || 'Kelompok'}</option>`;
+      if (!col) return;
+
+      const distinctSet = new Set();
+      for (let i = 0; i < state.rows.length; i++) {
+        distinctSet.add((state.rows[i][col] || '(Kosong)').trim());
+        if (distinctSet.size > 500) break;
+      }
+      const values = Array.from(distinctSet).sort((a, b) => a.localeCompare(b, 'id'));
+      values.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        if (v === current) opt.selected = true;
+        el.filterCategoryValue.appendChild(opt);
+      });
+    }
+
+    function applyFiltersAndRender() {
+      populateCategoryFilterDropdown();
+
+      const q = state.searchQuery.toLowerCase().trim();
+      const catCol = state.categoryCol;
+      const catVal = state.filterCategoryVal;
+      const headers = state.headers;
+
+      let result = [];
+      for (let i = 0; i < state.rows.length; i++) {
+        const row = state.rows[i];
+        if (catVal && catCol) {
+          const val = (row[catCol] || '(Kosong)').trim();
+          if (val !== catVal) continue;
+        }
+        if (q) {
+          let matched = false;
+          for (let j = 0; j < headers.length; j++) {
+            if (String(row[headers[j]] || '').toLowerCase().includes(q)) {
+              matched = true;
+              break;
+            }
+          }
+          if (!matched) continue;
+        }
+        result.push(row);
+      }
+
+      if (state.sortCol) {
+        const sCol = state.sortCol;
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+        result.sort((a, b) => {
+          const va = a[sCol] ?? '';
+          const vb = b[sCol] ?? '';
+          const na = parseNumericValue(va);
+          const nb = parseNumericValue(vb);
+          if (!Number.isNaN(na) && !Number.isNaN(nb)) {
+            return (na - nb) * dir;
+          }
+          return String(va).localeCompare(String(vb), 'id', { numeric: true }) * dir;
+        });
+      }
+
+      state.filteredRows = result;
+      const totalPages = Math.max(1, Math.ceil(result.length / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+
+      renderKPIs();
+      renderCharts();
+      renderTable();
+    }
+
+    function renderKPIs() {
+      const rows = state.filteredRows;
+      const totalAll = state.rows.length;
+      el.kpiTotalRows.textContent = formatNumber(rows.length);
+      el.kpiFilteredNote.textContent = rows.length === totalAll
+        ? 'Total seluruh produk di sheet'
+        : `Disaring dari ${formatNumber(totalAll)} produk`;
+
+      const catCol = state.categoryCol;
+      el.kpiCatLabel.textContent = catCol ? `Unik (${catCol})` : 'Kelompok Unik';
+      if (catCol && rows.length > 0) {
+        const counts = Object.create(null);
+        for (let i = 0; i < rows.length; i++) {
+          const k = (rows[i][catCol] || '(Kosong)').trim();
+          counts[k] = (counts[k] || 0) + 1;
+        }
+        const sortedCats = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        el.kpiUniqueCats.textContent = formatNumber(sortedCats.length);
+        el.kpiTopCatNote.textContent = sortedCats.length
+          ? `Terbanyak: ${sortedCats[0][0]} (${formatNumber(sortedCats[0][1])})`
+          : '-';
+      } else {
+        el.kpiUniqueCats.textContent = '0';
+        el.kpiTopCatNote.textContent = '-';
+      }
+
+      const metricCol = state.metricCol;
+      if (metricCol && rows.length > 0) {
+        el.kpiSumLabel.textContent = `Total ${metricCol}`;
+        let sum = 0;
+        let validCount = 0;
+        for (let i = 0; i < rows.length; i++) {
+          const n = parseNumericValue(rows[i][metricCol]);
+          if (!Number.isNaN(n)) {
+            sum += n;
+            validCount++;
+          }
+        }
+        el.kpiMetricSum.textContent = validCount > 0 ? formatNumber(sum) : '-';
+        el.kpiMetricAvg.textContent = validCount > 0
+          ? `Rata-rata: ${formatNumber(sum / validCount)}`
+          : 'Tidak ada angka valid';
+      } else {
+        const merkCol = state.headers.find(h => /^merk$/i.test(h.trim())) || state.headers.find(h => /^kategori$/i.test(h.trim()));
+        if (merkCol && rows.length > 0) {
+          el.kpiSumLabel.textContent = `Total ${merkCol} Unik`;
+          const merkSet = new Set();
+          for (let i = 0; i < rows.length; i++) {
+            const v = (rows[i][merkCol] || '').trim();
+            if (v) merkSet.add(v);
+          }
+          el.kpiMetricSum.textContent = formatNumber(merkSet.size);
+          el.kpiMetricAvg.textContent = `Entitas ${merkCol} terdaftar`;
+        } else {
+          el.kpiSumLabel.textContent = 'Total Nilai';
+          el.kpiMetricSum.textContent = '-';
+          el.kpiMetricAvg.textContent = 'Tidak ada kolom numerik';
+        }
+      }
+
+      // Sampling hingga 5000 baris untuk kalkulasi kelengkapan data secara instan
+      const sampleLimit = Math.min(rows.length, 5000);
+      const totalCells = sampleLimit * state.headers.length;
+      let filledCells = 0;
+      for (let i = 0; i < sampleLimit; i++) {
+        const r = rows[i];
+        for (let j = 0; j < state.headers.length; j++) {
+          if (String(r[state.headers[j]] || '').trim() !== '') filledCells++;
+        }
+      }
+      const pct = totalCells > 0 ? Math.round((filledCells / totalCells) * 100) : 0;
+      el.kpiCompleteness.textContent = `${pct}%`;
+      el.kpiColCount.textContent = `${state.headers.length} kolom (${state.headers.join(', ')})`;
+    }
+
+    function renderCharts() {
+      const rows = state.filteredRows;
+      const catCol = state.categoryCol;
+      const metricCol = state.metricCol;
+
+      const counts = Object.create(null);
+      const metricSums = Object.create(null);
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const k = catCol ? (r[catCol] || '(Kosong)').trim() : 'Semua';
+        counts[k] = (counts[k] || 0) + 1;
+        if (metricCol) {
+          const n = parseNumericValue(r[metricCol]);
+          if (!Number.isNaN(n)) {
+            metricSums[k] = (metricSums[k] || 0) + n;
+          }
+        }
+      }
+
+      const topCountEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      el.chart1Title.textContent = catCol ? `Distribusi Produk per ${catCol}` : 'Distribusi Produk';
+
+      if (state.charts.category) state.charts.category.destroy();
+      const ctx1 = document.getElementById('categoryChart').getContext('2d');
+      state.charts.category = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: topCountEntries.map(e => e[0]),
+          datasets: [{
+            label: 'Jumlah Produk',
+            data: topCountEntries.map(e => e[1]),
+            backgroundColor: '#1a73e8',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f3f4' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      if (state.charts.metric) state.charts.metric.destroy();
+      const ctx2 = document.getElementById('metricChart').getContext('2d');
+
+      if (metricCol && Object.keys(metricSums).length > 0) {
+        const topMetricEntries = Object.entries(metricSums).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        el.chart2Title.textContent = `Total ${metricCol} per ${catCol || 'Kelompok'}`;
+        el.chart2Subtitle.textContent = '8 kelompok dengan nilai tertinggi';
+        state.charts.metric = new Chart(ctx2, {
+          type: 'doughnut',
+          data: {
+            labels: topMetricEntries.map(e => e[0]),
+            datasets: [{
+              data: topMetricEntries.map(e => e[1]),
+              backgroundColor: [
+                '#1a73e8', '#00acc1', '#34a853', '#fbbc04',
+                '#ea4335', '#9334e6', '#00897b', '#fa7b17'
+              ],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { boxWidth: 12, font: { size: 11 } }
+              }
+            }
+          }
+        });
+      } else {
+        el.chart2Title.textContent = `Proporsi ${catCol || 'Kelompok'}`;
+        el.chart2Subtitle.textContent = 'Komposisi 6 kelompok dengan jumlah produk terbanyak';
+        const topShare = topCountEntries.slice(0, 6);
+        state.charts.metric = new Chart(ctx2, {
+          type: 'doughnut',
+          data: {
+            labels: topShare.map(e => e[0]),
+            datasets: [{
+              data: topShare.map(e => e[1]),
+              backgroundColor: ['#1a73e8', '#00acc1', '#34a853', '#fbbc04', '#ea4335', '#9334e6'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { boxWidth: 12, font: { size: 11 } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function handleManualCsvSelection(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const content = e.target?.result || '';
+          const parsed = parseCSV(String(content));
+          loadDataset(parsed.headers, parsed.rows, file.name, false);
+          showToast(`Berhasil memuat ${formatNumber(parsed.rows.length)} produk dari file ${file.name}`);
+        } catch (err) {
+          showToast(err.message || 'File CSV tidak valid.');
+        }
+      };
+      reader.onerror = () => showToast('Gagal membaca file CSV.');
+      reader.readAsText(file);
+    }
+
+    function exportFilteredCsv() {
+      if (!state.filteredRows.length) {
+        showToast('Tidak ada data untuk diekspor.');
+        return;
+      }
+      const escapeCell = (v) => {
+        const s = String(v ?? '');
+        return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [
+        state.headers.map(escapeCell).join(','),
+        ...state.filteredRows.map(r => state.headers.map(h => escapeCell(r[h])).join(','))
+      ];
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `filtered_master_produk.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File CSV hasil filter berhasil diunduh.');
+    }
+
+    function downloadLocalHtml() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Portal_Master_Produk_GoogleSheets.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File HTML berhasil diunduh.');
+    }
+
+    function copyFullHtmlCode() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      fallbackCopy(htmlContent);
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Kode HTML berhasil disalin!');
+      } catch (e) {
+        showToast('Gagal menyalin otomatis. Gunakan tombol Unduh HTML.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.gs-nav-link').forEach(btn => {
+      btn.addEventListener('click', () => setActiveNav(btn.dataset.nav));
+    });
+
+    el.btnSyncNow.addEventListener('click', fetchGoogleSheetData);
+    el.btnRetryFetch.addEventListener('click', fetchGoogleSheetData);
+    el.btnUploadManualBanner.addEventListener('click', () => el.csvFileInput.click());
+    el.btnUploadFallback.addEventListener('click', () => el.csvFileInput.click());
+    el.btnDownloadLocal.addEventListener('click', downloadLocalHtml);
+
+    el.csvFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleManualCsvSelection(file);
+      e.target.value = '';
+    });
+
+    el.btnSheetConfig.addEventListener('click', () => {
+      el.inputSheetUrl.value = `https://docs.google.com/spreadsheets/d/${state.sheetId}/edit`;
+      el.inputSheetName.value = state.sheetName;
+      el.configModal.classList.remove('hidden');
+    });
+    el.btnCloseConfigModal.addEventListener('click', () => el.configModal.classList.add('hidden'));
+    el.configModal.addEventListener('click', (e) => {
+      if (e.target === el.configModal) el.configModal.classList.add('hidden');
+    });
+
+    el.btnResetDefaultSheet.addEventListener('click', () => {
+      el.inputSheetUrl.value = `https://docs.google.com/spreadsheets/d/${DEFAULT_SHEET_ID}/edit`;
+      el.inputSheetName.value = DEFAULT_SHEET_NAME;
+    });
+
+    el.btnSaveAndSync.addEventListener('click', () => {
+      const newId = extractSpreadsheetId(el.inputSheetUrl.value);
+      const newTab = (el.inputSheetName.value || '').trim() || DEFAULT_SHEET_NAME;
+      state.sheetId = newId;
+      state.sheetName = newTab;
+      el.linkOpenSheet.href = `https://docs.google.com/spreadsheets/d/${newId}/edit`;
+      try {
+        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({ sheetId: newId, sheetName: newTab }));
+      } catch (e) {}
+      el.configModal.classList.add('hidden');
+      state.rows = [];
+      fetchGoogleSheetData();
+    });
+
+    el.categoryColSelect.addEventListener('change', (e) => {
+      state.categoryCol = e.target.value;
+      state.filterCategoryVal = '';
+      state.page = 1;
+      applyFiltersAndRender();
+    });
+
+    el.metricColSelect.addEventListener('change', (e) => {
+      state.metricCol = e.target.value;
+      applyFiltersAndRender();
+    });
+
+    let searchDebounce = null;
+    el.searchInput.addEventListener('input', (e) => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => {
+        state.searchQuery = e.target.value;
+        state.page = 1;
+        applyFiltersAndRender();
+      }, 200);
+    });
+
+    el.filterCategoryValue.addEventListener('change', (e) => {
+      state.filterCategoryVal = e.target.value;
+      state.page = 1;
+      applyFiltersAndRender();
+    });
+
+    el.pageSizeSelect.addEventListener('change', (e) => {
+      state.pageSize = Number(e.target.value) || 25;
+      state.page = 1;
+      renderTable();
+    });
+
+    el.btnPrevPage.addEventListener('click', () => {
+      if (state.page > 1) {
+        state.page--;
+        renderTable();
+      }
+    });
+
+    el.btnNextPage.addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(state.filteredRows.length / state.pageSize));
+      if (state.page < totalPages) {
+        state.page++;
+        renderTable();
+      }
+    });
+
+    el.btnExportCsv.addEventListener('click', exportFilteredCsv);
+    el.btnViewTable.addEventListener('click', () => setCatalogViewMode('table'));
+    el.btnViewGrid.addEventListener('click', () => setCatalogViewMode('grid'));
+
+    el.previewModalImg.addEventListener('error', () => {
+      el.previewModalImg.classList.add('hidden');
+      el.previewModalFallback.classList.remove('hidden');
+      el.previewModalFallback.classList.add('flex');
+      lucide.createIcons();
+    });
+    el.btnCloseImageModal.addEventListener('click', () => el.imagePreviewModal.classList.add('hidden'));
+    el.btnDoneImageModal.addEventListener('click', () => el.imagePreviewModal.classList.add('hidden'));
+    el.imagePreviewModal.addEventListener('click', (e) => {
+      if (e.target === el.imagePreviewModal) el.imagePreviewModal.classList.add('hidden');
+    });
+
+    el.btnEmbedGuide.addEventListener('click', () => el.embedModal.classList.remove('hidden'));
+    el.btnCloseModal.addEventListener('click', () => el.embedModal.classList.add('hidden'));
+    el.embedModal.addEventListener('click', (e) => {
+      if (e.target === el.embedModal) el.embedModal.classList.add('hidden');
+    });
+    el.btnCopyHtml.addEventListener('click', copyFullHtmlCode);
+
+    // Inisialisasi dan tarik data otomatis dari Google Sheets
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      try {
+        const savedCfg = localStorage.getItem(CONFIG_STORAGE_KEY);
+        if (savedCfg) {
+          const parsedCfg = JSON.parse(savedCfg);
+          if (parsedCfg.sheetId) state.sheetId = parsedCfg.sheetId;
+          if (parsedCfg.sheetName) state.sheetName = parsedCfg.sheetName;
+          el.linkOpenSheet.href = `https://docs.google.com/spreadsheets/d/${state.sheetId}/edit`;
+        }
+      } catch (e) {}
+
+      fetchGoogleSheetData();
+    });
+  </script>
+</body>
+</html>
