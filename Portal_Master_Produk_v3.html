@@ -129,18 +129,6 @@
           Data ditarik otomatis dari Google Sheets <strong>Master Produk</strong> (tab <code>PRODUK_GRS</code>). Klik <strong>Sinkronkan Data</strong> kapan saja untuk memuat pembaruan terbaru.
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-        <a id="linkOpenSheet" href="https://docs.google.com/spreadsheets/d/1_DlK7vpkkVM0y0lFTdpkAe7zc04Lo7QS4oH8E3dXnl8/edit" target="_blank" rel="noopener noreferrer"
-          class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#1a73e8] bg-white hover:bg-blue-50 rounded-md shadow-sm transition-colors">
-          <i data-lucide="external-link" class="w-4 h-4"></i>
-          <span>Buka Google Sheets</span>
-        </a>
-        <button id="btnUploadManualBanner" type="button"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium text-white bg-white/15 hover:bg-white/25 rounded-md transition-colors">
-          <i data-lucide="upload" class="w-4 h-4"></i>
-          <span>Upload CSV Cadangan</span>
-        </button>
-      </div>
     </div>
   </section>
 
@@ -569,7 +557,6 @@
       btnSyncNow: document.getElementById('btnSyncNow'),
       syncIcon: document.getElementById('syncIcon'),
       btnRetryFetch: document.getElementById('btnRetryFetch'),
-      btnUploadManualBanner: document.getElementById('btnUploadManualBanner'),
       btnUploadFallback: document.getElementById('btnUploadFallback'),
       btnDownloadLocal: document.getElementById('btnDownloadLocal'),
       btnSheetConfig: document.getElementById('btnSheetConfig'),
@@ -579,7 +566,6 @@
       inputSheetName: document.getElementById('inputSheetName'),
       btnResetDefaultSheet: document.getElementById('btnResetDefaultSheet'),
       btnSaveAndSync: document.getElementById('btnSaveAndSync'),
-      linkOpenSheet: document.getElementById('linkOpenSheet'),
       btnEmbedGuide: document.getElementById('btnEmbedGuide'),
       embedModal: document.getElementById('embedModal'),
       btnCloseModal: document.getElementById('btnCloseModal'),
@@ -1634,7 +1620,6 @@
 
     el.btnSyncNow.addEventListener('click', fetchGoogleSheetData);
     el.btnRetryFetch.addEventListener('click', fetchGoogleSheetData);
-    el.btnUploadManualBanner.addEventListener('click', () => el.csvFileInput.click());
     el.btnUploadFallback.addEventListener('click', () => el.csvFileInput.click());
     el.btnDownloadLocal.addEventListener('click', downloadLocalHtml);
 
@@ -1664,7 +1649,6 @@
       const newTab = (el.inputSheetName.value || '').trim() || DEFAULT_SHEET_NAME;
       state.sheetId = newId;
       state.sheetName = newTab;
-      el.linkOpenSheet.href = `https://docs.google.com/spreadsheets/d/${newId}/edit`;
       try {
         localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({ sheetId: newId, sheetName: newTab }));
       } catch (e) {}
@@ -1754,7 +1738,6 @@
           const parsedCfg = JSON.parse(savedCfg);
           if (parsedCfg.sheetId) state.sheetId = parsedCfg.sheetId;
           if (parsedCfg.sheetName) state.sheetName = parsedCfg.sheetName;
-          el.linkOpenSheet.href = `https://docs.google.com/spreadsheets/d/${state.sheetId}/edit`;
         }
       } catch (e) {}
 
