@@ -169,6 +169,7 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbyaalJKftvueKCIXgGfBl6f9mWyWjYpdBizo7TiKVMpHQStg_BsKrwHhk94YbuVFzzv/exec';
     const FULL_ACCESS_ROLES = ['DEV', 'DBM', 'BM'];
+    const ALLOWED_VALIDATOR_ROLES = ['AM', 'DEV', 'DBM', 'BM'];
 
     let currentUser = null;
     let scopedStores = [];
@@ -189,6 +190,12 @@
         const json = await res.json();
 
         if (json.status === 'success' && json.found) {
+          const role = (json.user.jabatan || '').toUpperCase();
+          if (!ALLOWED_VALIDATOR_ROLES.includes(role)) {
+            errBox.textContent = `Akses ditolak. Jabatan "${role}" tidak memiliki akses ke portal validasi.`;
+            errBox.classList.remove('hidden');
+            return;
+          }
           currentUser = json.user;
           document.getElementById('loginSection').classList.add('hidden');
           document.getElementById('dashboardSection').classList.remove('hidden');
@@ -244,8 +251,6 @@
           scopedStores = rawStores;
         } else if (currentUser.jabatan === 'AM') {
           scopedStores = rawStores.filter(s => s.am.toUpperCase() === userNameUpper);
-        } else if (currentUser.jabatan === 'AS') {
-          scopedStores = rawStores.filter(s => s.as.toUpperCase() === userNameUpper);
         } else {
           scopedStores = [];
         }
