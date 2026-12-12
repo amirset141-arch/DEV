@@ -159,6 +159,9 @@
                   <th onclick="toggleResumeSort('sudah')" class="py-2.5 px-2 text-center cursor-pointer hover:bg-slate-800 transition">
                     <div class="flex items-center justify-center gap-1"><span>Sudah</span><span id="sortIcon_sudah" class="text-[10px] text-slate-400">⇅</span></div>
                   </th>
+                  <th onclick="toggleResumeSort('valid')" class="py-2.5 px-2 text-center cursor-pointer hover:bg-slate-800 transition">
+                    <div class="flex items-center justify-center gap-1"><span>Validasi</span><span id="sortIcon_valid" class="text-[10px] text-slate-400">⇅</span></div>
+                  </th>
                   <th onclick="toggleResumeSort('belum')" class="py-2.5 px-2 text-center cursor-pointer hover:bg-slate-800 transition">
                     <div class="flex items-center justify-center gap-1"><span>Belum</span><span id="sortIcon_belum" class="text-[10px] text-slate-400">⇅</span></div>
                   </th>
@@ -364,7 +367,7 @@
     }
 
     function updateResumeSortIcons() {
-      const keys = ['as', 'total', 'sudah', 'belum', 'pct'];
+      const keys = ['as', 'total', 'sudah', 'valid', 'belum', 'pct'];
       keys.forEach(k => {
         const el = document.getElementById('sortIcon_' + k);
         if (!el) return;
@@ -386,13 +389,16 @@
       scopedStores.forEach(s => {
         const key = `${s.am}|||${s.as}`;
         if (!groups[key]) {
-          groups[key] = { am: s.am, as: s.as, total: 0, sudah: 0, belum: 0, pct: 0 };
+          groups[key] = { am: s.am, as: s.as, total: 0, sudah: 0, valid: 0, belum: 0, pct: 0 };
         }
         groups[key].total += 1;
         if (s.status === 'Belum Isi') {
           groups[key].belum += 1;
         } else {
           groups[key].sudah += 1;
+          if (s.status === 'VALID (OK)') {
+            groups[key].valid += 1;
+          }
         }
       });
 
@@ -412,7 +418,7 @@
       });
 
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400">Tidak ada data area</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Tidak ada data area</td></tr>';
         return;
       }
 
@@ -426,7 +432,8 @@
               <div class="text-[10px] text-slate-500">AM: ${r.am}</div>
             </td>
             <td class="py-2.5 px-2 text-center font-semibold">${r.total}</td>
-            <td class="py-2.5 px-2 text-center font-bold text-emerald-600">${r.sudah}</td>
+            <td class="py-2.5 px-2 text-center font-bold text-blue-600">${r.sudah}</td>
+            <td class="py-2.5 px-2 text-center font-bold text-emerald-600">${r.valid}</td>
             <td class="py-2.5 px-2 text-center font-bold text-red-600">${r.belum}</td>
             <td class="py-2.5 px-3 text-right">
               <div class="font-extrabold text-slate-800">${pct}%</div>
