@@ -21,7 +21,7 @@
       <div>
         <span class="inline-block text-[10px] font-bold tracking-wider uppercase bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full mb-1">Portal Pengawasan • Cabang Gresik</span>
         <h1 class="text-lg font-extrabold tracking-tight leading-tight">Validasi & Monitoring Display</h1>
-        <p class="text-xs text-slate-300" id="headerSub">Khusus AS, AM & DEV</p>
+        
       </div>
       <div id="headerActions" class="hidden flex items-center gap-2">
         <button onclick="loadAllData()" title="Refresh Data" class="p-2.5 bg-white/10 hover:bg-white/20 rounded-xl transition">
@@ -43,7 +43,7 @@
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
         </div>
         <h2 class="text-base font-extrabold text-slate-900">Verifikasi Akses Pengawas</h2>
-        <p class="text-xs text-slate-500">Masukkan NIK yang terdaftar pada <strong>Master_User</strong> (AS / AM / DEV)</p>
+        <p class="text-xs text-slate-500">Silakan masukkan NIK Anda untuk melanjutkan.</p>
       </div>
 
       <form id="loginForm" class="space-y-3">
@@ -168,6 +168,7 @@
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbyaalJKftvueKCIXgGfBl6f9mWyWjYpdBizo7TiKVMpHQStg_BsKrwHhk94YbuVFzzv/exec';
+    const FULL_ACCESS_ROLES = ['DEV', 'DBM', 'BM'];
 
     let currentUser = null;
     let scopedStores = [];
@@ -196,7 +197,7 @@
           document.getElementById('userNamaDisp').textContent = `${currentUser.nama} (${currentUser.nik})`;
           document.getElementById('userJabatanBadge').textContent = currentUser.jabatan;
 
-          if (currentUser.jabatan === 'DEV') {
+          if (FULL_ACCESS_ROLES.includes(currentUser.jabatan)) {
             document.getElementById('userScopeText').textContent = 'Akses Penuh (Semua Area)';
           } else if (currentUser.jabatan === 'AM') {
             document.getElementById('userScopeText').textContent = 'Area Manager';
@@ -239,7 +240,7 @@
         const rawStores = json.stores || [];
         const userNameUpper = currentUser.nama.toUpperCase();
 
-        if (currentUser.jabatan === 'DEV') {
+        if (FULL_ACCESS_ROLES.includes(currentUser.jabatan)) {
           scopedStores = rawStores;
         } else if (currentUser.jabatan === 'AM') {
           scopedStores = rawStores.filter(s => s.am.toUpperCase() === userNameUpper);
@@ -304,7 +305,7 @@
     }
 
     function resetFilters() {
-      if (currentUser.jabatan === 'DEV') document.getElementById('filterAM').value = '';
+      if (FULL_ACCESS_ROLES.includes(currentUser.jabatan)) document.getElementById('filterAM').value = '';
       updateASDropdown();
       if (currentUser.jabatan !== 'AS') document.getElementById('filterAS').value = '';
       document.getElementById('filterStatus').value = '';
@@ -393,7 +394,6 @@
         return true;
       });
 
-      // Urutkan: Menunggu Validasi dulu, lalu Belum Isi, lalu VALID (OK)
       const orderMap = { 'Menunggu Validasi': 1, 'Belum Isi': 2, 'VALID (OK)': 3 };
       filtered.sort((a, b) => (orderMap[a.status] || 9) - (orderMap[b.status] || 9) || a.kode_toko.localeCompare(b.kode_toko));
 
@@ -425,7 +425,6 @@
         const badgeClass = isValid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
         const badgeText = isValid ? '✅ VALID (OK)' : '⏳ Menunggu Validasi';
 
-        // Ubah link drive uc?export=view ke thumbnail resolusi tinggi agar stabil tampil di tag <img>
         let imgSrc = d.foto;
         const matchId = d.foto.match(/id=([a-zA-Z0-9_-]+)/);
         if (matchId) {
