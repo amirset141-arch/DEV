@@ -38,6 +38,10 @@
       margin-bottom: 12px;
       background: #fff;
     }
+    input[type="file"] {
+      padding: 8px;
+      margin-bottom: 8px;
+    }
     textarea { min-height: 80px; resize: vertical; }
     button {
       width: 100%;
@@ -58,6 +62,26 @@
     .btn-amber:hover { background: #b45309; }
     .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; }
     .error-text { color: #dc2626; font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .photo-box {
+      margin-bottom: 12px;
+      display: none;
+    }
+    .photo-preview {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      display: block;
+      margin-bottom: 8px;
+    }
+    .photo-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #4b5563;
+    }
     .app-wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
     .topbar {
       display: flex;
@@ -154,9 +178,18 @@
         <h2>Buat Usulan Baru</h2>
         <form id="createForm" onsubmit="handleCreateComplaint(event)">
           <label for="perihalInput">Perihal</label>
-          <textarea id="perihalInput" placeholder="Tuliskan detail usulan..." required></textarea>
-          <label for="catatanPengusulInput">Catatan Tambahan</label>
-          <input id="catatanPengusulInput" type="text" placeholder="Opsional" />
+          <input id="perihalInput" type="text" placeholder="Tuliskan judul / perihal singkat..." required />
+          <label for="detailInput">Detail</label>
+          <textarea id="detailInput" placeholder="Tuliskan detail usulan..." required></textarea>
+          <label for="fotoInput">Foto (Opsional — Bisa Langsung Foto atau Upload)</label>
+          <input id="fotoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoChange(event)" />
+          <div id="photoBox" class="photo-box">
+            <img id="photoPreview" class="photo-preview" alt="Pratinjau Foto" />
+            <div class="photo-meta">
+              <span id="photoFileName"></span>
+              <button type="button" class="btn-sm btn-secondary" onclick="clearPhoto()">Hapus Foto</button>
+            </div>
+          </div>
           <button id="submitUsulanBtn" type="submit">Kirim Usulan</button>
           <div id="createMsg" class="error-text"></div>
         </form>
@@ -263,6 +296,7 @@
     let currentUser = null;
     let pendingLoginUser = null;
     let activeEditId = null;
+    let selectedPhoto = { name: '', mimeType: '', base64: '', dataUrl: '' };
 
     window.addEventListener('DOMContentLoaded', () => {
       loadDataFromApi();
@@ -289,6 +323,58 @@
         throw new Error((json && json.message) || 'Gagal menyimpan data ke server.');
       }
       return json.allData || json.data;
+    }
+
+    function handlePhotoChange(e) {
+      const file = e.target.files && e.target.files[0];
+      const msgEl = document.getElementById('createMsg');
+      msgEl.textContent = '';
+
+      if (!file) {
+        clearPhoto();
+        return;
+      }
+
+      if (!file.type.startsWith('image/')) {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = 'File harus berupa gambar/foto.';
+        clearPhoto();
+        return;
+      }
+
+      // Batasi ukuran mentah agar pengiriman ke Apps Script tetap ringan (maks 5 MB)
+      if (file.size > 5 * 1024 * 1024) {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = 'Ukuran foto maksimal 5 MB.';
+        clearPhoto();
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        const parts = result.split(',');
+        const base64 = parts.length > 1 ? parts[1] : '';
+        selectedPhoto = {
+          name: file.name,
+          mimeType: file.type,
+          base64: base64,
+          dataUrl: result
+        };
+        document.getElementById('photoPreview').src = result;
+        document.getElementById('photoFileName').textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+        document.getElementById('photoBox').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPhoto() {
+      selectedPhoto = { name: '', mimeType: '', base64: '', dataUrl: '' };
+      const input = document.getElementById('fotoInput');
+      if (input) input.value = '';
+      document.getElementById('photoPreview').removeAttribute('src');
+      document.getElementById('photoFileName').textContent = '';
+      document.getElementById('photoBox').style.display = 'none';
     }
 
     async function loadDataFromApi() {
@@ -435,11 +521,11 @@
     async function handleCreateComplaint(e) {
       e.preventDefault();
       const perihal = document.getElementById('perihalInput').value.trim();
-      const catatan = document.getElementById('catatanPengusulInput').value.trim();
+      const detail = document.getElementById('detailInput').value.trim();
       const msgEl = document.getElementById('createMsg');
       const btn = document.getElementById('submitUsulanBtn');
 
-      if (!perihal) return;
+      if (!perihal || !detail) return;
       btn.disabled = true;
       msgEl.style.color = '#1d4ed8';
       msgEl.textContent = 'Menyimpan usulan ke spreadsheet...';
@@ -450,14 +536,18 @@
         Pengusul: `${currentUser.Nama} (${currentUser.Divisi})`,
         Perihal: perihal,
         Tanggal_Usulan: todayStr,
-        Catatan: catatan || 'Menunggu eksekutor mengambil tiket.'
+        Catatan: detail,
+        Foto_Nama: selectedPhoto.name || '',
+        Foto_MimeType: selectedPhoto.mimeType || '',
+        Foto_Base64: selectedPhoto.base64 || ''
       };
 
       try {
         const updatedAll = await apiPost('createComplaint', { data: payload });
         if (updatedAll && updatedAll.complaints) dbState = updatedAll;
         document.getElementById('perihalInput').value = '';
-        document.getElementById('catatanPengusulInput').value = '';
+        document.getElementById('detailInput').value = '';
+        clearPhoto();
         msgEl.style.color = '#15803d';
         msgEl.textContent = 'Usulan berhasil dikirim.';
         renderSession();
@@ -613,6 +703,7 @@
     function logout() {
       currentUser = null;
       pendingLoginUser = null;
+      clearPhoto();
       document.getElementById('nikInput').value = '';
       document.getElementById('loginError').textContent = '';
       document.getElementById('appView').style.display = 'none';
