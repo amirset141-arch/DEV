@@ -63,17 +63,22 @@
     <div id="dashboardSection" class="hidden space-y-4">
 
       <!-- User Info Bar -->
-      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="text-[11px] text-slate-400 font-medium">Login Sebagai</div>
           <div class="text-sm font-extrabold text-slate-900" id="userNamaDisp">-</div>
+          <div class="flex items-center gap-2 mt-1.5">
+            <span id="userJabatanBadge" class="text-xs font-extrabold px-3 py-0.5 rounded-full bg-indigo-100 text-indigo-700"></span>
+            <span id="userScopeText" class="text-xs text-slate-500 font-medium"></span>
+          </div>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <span id="userJabatanBadge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-100 text-indigo-700"></span>
-          <span id="userScopeText" class="text-xs text-slate-500 font-medium"></span>
-          <button id="btnExportPpt" onclick="exportValidToPpt()" class="hidden px-3.5 py-2 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 text-xs font-extrabold rounded-xl shadow-xs flex items-center gap-1.5 transition">
+        <div id="exportPptGroup" class="hidden w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-amber-50 border border-amber-300 p-2 rounded-xl">
+          <select id="exportPptAmSelect" class="w-full sm:w-auto sm:max-w-[210px] px-2.5 py-2 bg-white border border-amber-200 rounded-lg text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">Semua AM (0 Valid)</option>
+          </select>
+          <button id="btnExportPpt" onclick="exportValidToPpt()" class="w-full sm:w-auto justify-center px-3.5 py-2 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 text-xs font-extrabold rounded-lg shadow-xs flex items-center gap-1.5 transition shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Export PPTX (VALID OK)</span>
+            <span>Download PPTX</span>
           </button>
         </div>
       </div>
@@ -224,7 +229,7 @@
           document.getElementById('userNamaDisp').textContent = `${currentUser.nama} (${currentUser.nik})`;
           document.getElementById('userJabatanBadge').textContent = currentUser.jabatan;
 
-          const btnExport = document.getElementById('btnExportPpt');
+          const btnExport = document.getElementById('exportPptGroup');
           if (FULL_ACCESS_ROLES.includes(currentUser.jabatan)) {
             document.getElementById('userScopeText').textContent = 'Akses Penuh (Semua Area)';
             btnExport.classList.remove('hidden');
@@ -255,7 +260,7 @@
       scopedStores = [];
       document.getElementById('dashboardSection').classList.add('hidden');
       document.getElementById('headerActions').classList.add('hidden');
-      document.getElementById('btnExportPpt').classList.add('hidden');
+      document.getElementById('exportPptGroup').classList.add('hidden');
       document.getElementById('loginSection').classList.remove('hidden');
       document.getElementById('loginNik').value = '';
     }
@@ -311,6 +316,16 @@
       const uniqueAM = [...new Set(scopedStores.map(s => s.am))].sort();
       amSelect.innerHTML = '<option value="">Semua AM</option>' + uniqueAM.map(am => `<option value="${am}">${am}</option>`).join('');
 
+      const exportAmSelect = document.getElementById('exportPptAmSelect');
+      if (exportAmSelect) {
+        const totalValidAll = scopedStores.filter(s => s.status === 'VALID (OK)').length;
+        const amOptions = uniqueAM.map(am => {
+          const validCount = scopedStores.filter(s => s.am === am && s.status === 'VALID (OK)').length;
+          return `<option value="${am}">${am} (${validCount} OK)</option>`;
+        }).join('');
+        exportAmSelect.innerHTML = `<option value="">Semua AM (${totalValidAll} OK)</option>` + amOptions;
+      }
+
       if (currentUser.jabatan === 'AM' && uniqueAM.length === 1) {
         amSelect.value = uniqueAM[0];
       }
@@ -318,6 +333,9 @@
     }
 
     function onFilterAMChange() {
+      const selectedAM = document.getElementById('filterAM').value;
+      const exportAmSelect = document.getElementById('exportPptAmSelect');
+      if (exportAmSelect) exportAmSelect.value = selectedAM;
       updateASDropdown();
       renderStoreList();
     }
@@ -538,6 +556,15 @@
                     <div class="text-[11px]">Waktu: ${d.timestamp_validasi}</div>
                     <div class="text-[11px]">Catatan: ${d.catatan || '-'}</div>
                   </div>
+                  ${FULL_ACCESS_ROLES.includes(currentUser.jabatan) ? `
+                    <div class="space-y-2 pt-1.5 border-t border-slate-200/80">
+                      <div class="text-[11px] font-semibold text-slate-600">Opsi Revisi (Khusus DEV / DBM / BM):</div>
+                      <input type="text" id="note_${s.kode_toko}" placeholder="Alasan revisi / penolakan (wajib diisi)..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:bg-white focus:ring-2 focus:ring-red-500" />
+                      <button onclick="submitValidation('${s.kode_toko}', 'NOK')" id="btn_nok_${s.kode_toko}" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition">
+                        ↺ Batalkan Approval & Tolak (NOK)
+                      </button>
+                    </div>
+                  ` : ''}
                 ` : `
                   <div class="space-y-2 pt-1">
                     <input type="text" id="note_${s.kode_toko}" placeholder="Catatan validasi (wajib diisi jika Tolak/NOK)..." class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500" />
@@ -686,8 +713,10 @@
         return;
       }
 
-      const amVal = document.getElementById('filterAM').value;
-      const asVal = document.getElementById('filterAS').value;
+      const exportAmEl = document.getElementById('exportPptAmSelect');
+      const amVal = exportAmEl ? exportAmEl.value : document.getElementById('filterAM').value;
+      const filterAmVal = document.getElementById('filterAM').value;
+      const asVal = (amVal === filterAmVal) ? document.getElementById('filterAS').value : '';
 
       const validStores = scopedStores.filter(s => {
         if (s.status !== 'VALID (OK)') return false;
@@ -697,7 +726,9 @@
       }).sort((a, b) => a.kode_toko.localeCompare(b.kode_toko));
 
       if (validStores.length === 0) {
-        alert('Belum ada toko berstatus VALID (OK) sesuai filter saat ini untuk di-export.');
+        alert(amVal
+          ? `Belum ada toko berstatus VALID (OK) untuk AM ${amVal}.`
+          : 'Belum ada toko berstatus VALID (OK) untuk di-export.');
         return;
       }
 
