@@ -189,7 +189,23 @@
     </div>
   </div>
 
-  <!-- Modal Ganti Password (Khusus Eksekutor / Admin) -->
+  <!-- Modal Verifikasi Password Login (Eksekutor / ADMIN) -->
+  <div id="loginPwdModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3>Verifikasi Password</h3>
+      <form id="loginPwdForm" onsubmit="handleVerifyLoginPassword(event)">
+        <label for="loginPwdInput">Password</label>
+        <input id="loginPwdInput" type="password" required />
+        <div id="loginPwdMsg" class="error-text"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeLoginPwdModal()">Batal</button>
+          <button type="submit">Lanjutkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Ganti Password (Khusus Eksekutor / ADMIN) -->
   <div id="pwdModal" class="modal-backdrop">
     <div class="modal-box">
       <h3>Ganti Password</h3>
@@ -245,6 +261,7 @@
 
     let dbState = { complaints: [], users: [] };
     let currentUser = null;
+    let pendingLoginUser = null;
     let activeEditId = null;
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -315,8 +332,45 @@
         return;
       }
 
+      const roleLower = String(found.Role || '').trim().toLowerCase();
+      const requiresPassword = (roleLower === 'eksekutor' || roleLower === 'admin');
+      const storedPin = String(found.PIN || '').trim().replace(/^'/, '');
+
+      if (requiresPassword && storedPin !== '') {
+        pendingLoginUser = found;
+        document.getElementById('loginPwdInput').value = '';
+        document.getElementById('loginPwdMsg').textContent = '';
+        document.getElementById('loginPwdModal').style.display = 'flex';
+        document.getElementById('loginPwdInput').focus();
+        return;
+      }
+
       currentUser = found;
       renderSession();
+    }
+
+    function handleVerifyLoginPassword(e) {
+      e.preventDefault();
+      if (!pendingLoginUser) return;
+
+      const inputPwd = document.getElementById('loginPwdInput').value.trim();
+      const storedPin = String(pendingLoginUser.PIN || '').trim().replace(/^'/, '');
+      const msgEl = document.getElementById('loginPwdMsg');
+
+      if (inputPwd !== storedPin) {
+        msgEl.textContent = 'Password salah.';
+        return;
+      }
+
+      currentUser = pendingLoginUser;
+      pendingLoginUser = null;
+      document.getElementById('loginPwdModal').style.display = 'none';
+      renderSession();
+    }
+
+    function closeLoginPwdModal() {
+      pendingLoginUser = null;
+      document.getElementById('loginPwdModal').style.display = 'none';
     }
 
     function renderSession() {
@@ -558,6 +612,7 @@
 
     function logout() {
       currentUser = null;
+      pendingLoginUser = null;
       document.getElementById('nikInput').value = '';
       document.getElementById('loginError').textContent = '';
       document.getElementById('appView').style.display = 'none';
