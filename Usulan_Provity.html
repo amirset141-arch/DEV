@@ -96,7 +96,7 @@
       color: #334155;
       word-break: break-all;
     }
-    .app-wrap { max-width: 1360px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
+    .app-wrap { max-width: 1400px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -123,7 +123,15 @@
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; vertical-align: top; }
-    th { background: #f8fafc; font-weight: 700; white-space: nowrap; }
+    th.sortable {
+      background: #f8fafc;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    th.sortable:hover { background: #e2e8f0; }
+    .sort-icon { font-size: 11px; color: #64748b; margin-left: 4px; }
     th.sticky-col, td.sticky-col {
       position: sticky;
       right: 0;
@@ -131,7 +139,7 @@
       box-shadow: -2px 0 6px rgba(15, 23, 42, 0.06);
       white-space: nowrap;
     }
-    th.sticky-col { background: #f8fafc; z-index: 2; }
+    th.sticky-col { background: #f8fafc; z-index: 2; cursor: default; }
     .badge {
       display: inline-block;
       padding: 3px 8px;
@@ -241,18 +249,19 @@
         <table>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Toko</th>
-              <th>Perihal</th>
-              <th>Estimasi GO</th>
-              <th>Status</th>
-              <th>Progres</th>
-              <th>Pengusul</th>
-              <th>Tgl Usulan</th>
-              <th>Eksekutor</th>
-              <th>Tgl Diambil</th>
-              <th>Tgl Selesai</th>
-              <th>Catatan</th>
+              <th class="sortable" data-sort="ID" onclick="toggleSort('ID')">ID <span id="sort-ID" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Toko" onclick="toggleSort('Toko')">Toko <span id="sort-Toko" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Perihal" onclick="toggleSort('Perihal')">Perihal <span id="sort-Perihal" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Estimasi_GO" onclick="toggleSort('Estimasi_GO')">Estimasi GO <span id="sort-Estimasi_GO" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Status" onclick="toggleSort('Status')">Status <span id="sort-Status" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Progres_Persen" onclick="toggleSort('Progres_Persen')">Progres <span id="sort-Progres_Persen" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Pengusul" onclick="toggleSort('Pengusul')">Pengusul <span id="sort-Pengusul" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Tanggal_Usulan" onclick="toggleSort('Tanggal_Usulan')">Tgl Usulan <span id="sort-Tanggal_Usulan" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="SLA" onclick="toggleSort('SLA')">SLA <span id="sort-SLA" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Eksekutor" onclick="toggleSort('Eksekutor')">Eksekutor <span id="sort-Eksekutor" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Tanggal_Diambil" onclick="toggleSort('Tanggal_Diambil')">Tgl Diambil <span id="sort-Tanggal_Diambil" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Tanggal_Selesai" onclick="toggleSort('Tanggal_Selesai')">Tgl Selesai <span id="sort-Tanggal_Selesai" class="sort-icon">↕</span></th>
+              <th class="sortable" data-sort="Catatan" onclick="toggleSort('Catatan')">Catatan <span id="sort-Catatan" class="sort-icon">↕</span></th>
               <th id="actionHeader" class="sticky-col" style="display:none;">Aksi</th>
             </tr>
           </thead>
@@ -334,11 +343,12 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbxcf3jDxc_66YW90E8DWpj0GFvHTr9Z94f5LCXXI1vtXrEqv1qAkeoaj6hvNTCKfA24/exec';
 
-    let dbState = { complaints: [], users: [], toko: [] };
+    let dbState = { complaints: [], users: [], toko: [], tracelog: [] };
     let currentUser = null;
     let pendingLoginUser = null;
     let activeEditId = null;
     let selectedAttachment = { name: '', mimeType: '', base64: '' };
+    let sortState = { key: 'ID', dir: 'desc' };
 
     window.addEventListener('DOMContentLoaded', () => {
       loadDataFromApi();
@@ -450,7 +460,8 @@
         dbState = {
           complaints: (data && data.complaints) || [],
           users: (data && data.users) || [],
-          toko: (data && data.toko) || []
+          toko: (data && data.toko) || [],
+          tracelog: (data && data.tracelog) || []
         };
         populateTokoDatalist();
         errEl.style.color = '#dc2626';
@@ -540,6 +551,7 @@
         : `Menu Pengusul — Usulan Saya (${currentUser.Nama})`;
 
       populateTokoDatalist();
+      updateSortIcons();
       renderComplaintsTable(isExecutor);
     }
 
@@ -555,15 +567,100 @@
       return Boolean(userNameLower && itemPengusulLower.startsWith(userNameLower));
     }
 
+    function parseDateOnly(val) {
+      const str = String(val || '').trim();
+      if (!str || str === '-') return null;
+      const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+
+    function computeSlaInfo(item) {
+      const startDt = parseDateOnly(item.Tanggal_Usulan);
+      if (!startDt) return { label: '-', days: null };
+
+      const endDt = parseDateOnly(item.Tanggal_Selesai);
+      const now = new Date();
+      const todayDt = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const targetDt = endDt || todayDt;
+
+      const diffMs = targetDt.getTime() - startDt.getTime();
+      const days = Math.max(0, Math.round(diffMs / (1000 * 60 * 60 * 24)));
+      const suffix = endDt ? ' (Selesai)' : '';
+      return {
+        label: days === 0 ? `Hari ini${suffix}` : `${days} hari${suffix}`,
+        days: days
+      };
+    }
+
+    function getComparableValue(item, key) {
+      if (key === 'Toko') {
+        return String(item.Toko || extractTokoFromPerihal(item.Perihal) || '').toLowerCase();
+      }
+      if (key === 'Perihal') {
+        return String(item.Toko ? item.Perihal : stripTokoFromPerihal(item.Perihal) || '').toLowerCase();
+      }
+      if (key === 'SLA') {
+        const info = computeSlaInfo(item);
+        return info.days === null ? -1 : info.days;
+      }
+      if (key === 'Progres_Persen') {
+        const num = parseFloat(String(item.Progres_Persen || '0').replace('%', ''));
+        return isNaN(num) ? 0 : num;
+      }
+      if (key === 'Tanggal_Usulan' || key === 'Tanggal_Diambil' || key === 'Tanggal_Selesai' || key === 'Estimasi_GO') {
+        const dt = parseDateOnly(item[key]);
+        return dt ? dt.getTime() : 0;
+      }
+      return String(item[key] || '').toLowerCase();
+    }
+
+    function toggleSort(key) {
+      if (sortState.key === key) {
+        sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortState.key = key;
+        sortState.dir = 'asc';
+      }
+      updateSortIcons();
+      const roleLower = currentUser ? String(currentUser.Role || '').trim().toLowerCase() : '';
+      const isExecutor = (roleLower === 'eksekutor' || roleLower === 'admin');
+      renderComplaintsTable(isExecutor);
+    }
+
+    function updateSortIcons() {
+      document.querySelectorAll('.sort-icon').forEach(el => {
+        el.textContent = '↕';
+      });
+      const activeEl = document.getElementById(`sort-${sortState.key}`);
+      if (activeEl) {
+        activeEl.textContent = sortState.dir === 'asc' ? '↑' : '↓';
+      }
+    }
+
     function renderComplaintsTable(isExecutor) {
       const tbody = document.getElementById('complaintsBody');
       tbody.innerHTML = '';
 
       const allItems = dbState.complaints || [];
-      const list = isExecutor ? allItems : allItems.filter(isOwnedByCurrentUser);
-      const colSpan = isExecutor ? 13 : 12;
+      const filtered = isExecutor ? allItems.slice() : allItems.filter(isOwnedByCurrentUser);
 
-      if (!list.length) {
+      filtered.sort((a, b) => {
+        const va = getComparableValue(a, sortState.key);
+        const vb = getComparableValue(b, sortState.key);
+        let cmp = 0;
+        if (typeof va === 'number' && typeof vb === 'number') {
+          cmp = va - vb;
+        } else {
+          cmp = String(va).localeCompare(String(vb), 'id', { numeric: true });
+        }
+        return sortState.dir === 'asc' ? cmp : -cmp;
+      });
+
+      const colSpan = isExecutor ? 14 : 13;
+
+      if (!filtered.length) {
         const emptyText = isExecutor
           ? 'Belum ada data usulan.'
           : 'Belum ada usulan yang Anda ajukan.';
@@ -571,7 +668,7 @@
         return;
       }
 
-      list.forEach(item => {
+      filtered.forEach(item => {
         const st = String(item.Status || 'Menunggu');
         const stClass = st === 'Selesai' ? 'st-selesai' : (st === 'Diproses' ? 'st-diproses' : 'st-menunggu');
         const tr = document.createElement('tr');
@@ -588,16 +685,18 @@
         const tokoDisplay = item.Toko || extractTokoFromPerihal(item.Perihal);
         const perihalDisplay = item.Toko ? item.Perihal : stripTokoFromPerihal(item.Perihal);
         const estimasiGoDisplay = item.Estimasi_GO || '-';
+        const slaInfo = computeSlaInfo(item);
 
         tr.innerHTML = `
           <td><strong>${escapeHtml(item.ID)}</strong></td>
-          <td>${escapeHtml(item.Toko ? tokoDisplay : (tokoDisplay || '-'))}</td>
+          <td>${escapeHtml(tokoDisplay || '-')}</td>
           <td>${escapeHtml(perihalDisplay)}</td>
           <td>${escapeHtml(estimasiGoDisplay)}</td>
           <td><span class="badge ${stClass}">${escapeHtml(st)}</span></td>
           <td>${escapeHtml(item.Progres_Persen)}</td>
           <td>${escapeHtml(item.Pengusul)}</td>
           <td>${escapeHtml(item.Tanggal_Usulan)}</td>
+          <td><strong>${escapeHtml(slaInfo.label)}</strong></td>
           <td>${escapeHtml(item.Eksekutor)}</td>
           <td>${escapeHtml(item.Tanggal_Diambil)}</td>
           <td>${escapeHtml(item.Tanggal_Selesai)}</td>
@@ -656,7 +755,8 @@
           dbState = {
             complaints: updatedAll.complaints || [],
             users: updatedAll.users || dbState.users,
-            toko: updatedAll.toko || dbState.toko
+            toko: updatedAll.toko || dbState.toko,
+            tracelog: updatedAll.tracelog || dbState.tracelog
           };
         }
         document.getElementById('tokoInput').value = '';
@@ -811,7 +911,8 @@
         dbState = {
           complaints: (data && data.complaints) || [],
           users: (data && data.users) || [],
-          toko: (data && data.toko) || []
+          toko: (data && data.toko) || [],
+          tracelog: (data && data.tracelog) || []
         };
         renderSession();
       } catch (err) {
