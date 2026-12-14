@@ -96,7 +96,7 @@
       color: #334155;
       word-break: break-all;
     }
-    .app-wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
+    .app-wrap { max-width: 1320px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -201,6 +201,9 @@
           <label for="detailInput">Detail</label>
           <textarea id="detailInput" placeholder="Tuliskan detail usulan..." required></textarea>
 
+          <label for="estimasiGoInput">Estimasi GO (Opsional)</label>
+          <input id="estimasiGoInput" type="date" />
+
           <label>Foto / Dokumen (Opsional)</label>
           <div class="upload-actions">
             <button type="button" class="btn-outline" onclick="document.getElementById('cameraInput').click()">Ambil Foto</button>
@@ -232,8 +235,10 @@
             <tr>
               <th>ID</th>
               <th>Pengusul</th>
+              <th>Toko</th>
               <th>Perihal</th>
               <th>Tgl Usulan</th>
+              <th>Estimasi GO</th>
               <th>Eksekutor</th>
               <th>Tgl Diambil</th>
               <th>Tgl Selesai</th>
@@ -303,6 +308,8 @@
           <option value="75%">75%</option>
           <option value="100%">100%</option>
         </select>
+        <label for="updEstimasiGo">Estimasi_GO</label>
+        <input id="updEstimasiGo" type="date" />
         <label for="updTglSelesai">Tanggal_Selesai</label>
         <input id="updTglSelesai" type="date" />
         <label for="updCatatan">Catatan</label>
@@ -531,8 +538,9 @@
       tbody.innerHTML = '';
 
       const list = dbState.complaints || [];
+      const colSpan = isExecutor ? 13 : 12;
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="${isExecutor ? 11 : 10}" style="text-align:center;">Belum ada data usulan.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center;">Belum ada data usulan.</td></tr>`;
         return;
       }
 
@@ -550,11 +558,17 @@
           </td>`;
         }
 
+        const tokoDisplay = item.Toko || extractTokoFromPerihal(item.Perihal);
+        const perihalDisplay = item.Toko ? item.Perihal : stripTokoFromPerihal(item.Perihal);
+        const estimasiGoDisplay = item.Estimasi_GO || '';
+
         tr.innerHTML = `
           <td><strong>${escapeHtml(item.ID)}</strong></td>
           <td>${escapeHtml(item.Pengusul)}</td>
-          <td>${escapeHtml(item.Perihal)}</td>
+          <td>${escapeHtml(tokoDisplay)}</td>
+          <td>${escapeHtml(perihalDisplay)}</td>
           <td>${escapeHtml(item.Tanggal_Usulan)}</td>
+          <td>${escapeHtml(estimasiGoDisplay)}</td>
           <td>${escapeHtml(item.Eksekutor)}</td>
           <td>${escapeHtml(item.Tanggal_Diambil)}</td>
           <td>${escapeHtml(item.Tanggal_Selesai)}</td>
@@ -567,6 +581,15 @@
       });
     }
 
+    function extractTokoFromPerihal(perihal) {
+      const m = String(perihal || '').match(/^\[([^\]]+)\]\s*/);
+      return m ? m[1] : '';
+    }
+
+    function stripTokoFromPerihal(perihal) {
+      return String(perihal || '').replace(/^\[([^\]]+)\]\s*/, '');
+    }
+
     function formatCatatanWithLink(text) {
       const safe = escapeHtml(text);
       return safe.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">Lihat Lampiran</a>');
@@ -577,6 +600,7 @@
       const tokoVal = document.getElementById('tokoInput').value.trim();
       const perihal = document.getElementById('perihalInput').value.trim();
       const detail = document.getElementById('detailInput').value.trim();
+      const estimasiGo = document.getElementById('estimasiGoInput').value.trim();
       const msgEl = document.getElementById('createMsg');
       const btn = document.getElementById('submitUsulanBtn');
 
@@ -592,6 +616,7 @@
         Toko: tokoVal,
         Perihal: perihal,
         Tanggal_Usulan: todayStr,
+        Estimasi_GO: estimasiGo,
         Catatan: detail,
         Lampiran_Nama: selectedAttachment.name || '',
         Lampiran_MimeType: selectedAttachment.mimeType || '',
@@ -610,6 +635,7 @@
         document.getElementById('tokoInput').value = '';
         document.getElementById('perihalInput').value = '';
         document.getElementById('detailInput').value = '';
+        document.getElementById('estimasiGoInput').value = '';
         clearAttachment();
         msgEl.style.color = '#15803d';
         msgEl.textContent = 'Usulan berhasil dikirim.';
@@ -652,6 +678,7 @@
       document.getElementById('updTicketId').textContent = ticketId;
       document.getElementById('updStatus').value = target.Status || 'Diproses';
       document.getElementById('updProgres').value = target.Progres_Persen || '0%';
+      document.getElementById('updEstimasiGo').value = target.Estimasi_GO || '';
       document.getElementById('updTglSelesai').value = target.Tanggal_Selesai || '';
       document.getElementById('updCatatan').value = target.Catatan || '';
       document.getElementById('updMsg').textContent = '';
@@ -685,6 +712,7 @@
         Tanggal_Diambil: target.Tanggal_Diambil || todayStr,
         Status: statusVal,
         Progres_Persen: statusVal === 'Selesai' ? '100%' : document.getElementById('updProgres').value,
+        Estimasi_GO: document.getElementById('updEstimasiGo').value || '',
         Tanggal_Selesai: tglSelesaiVal,
         Catatan: document.getElementById('updCatatan').value
       });
