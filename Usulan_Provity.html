@@ -535,20 +535,39 @@
       document.getElementById('pengusulSection').style.display = isExecutor ? 'none' : 'block';
       document.getElementById('changePwdBtn').style.display = isExecutor ? 'inline-block' : 'none';
       document.getElementById('actionHeader').style.display = isExecutor ? 'table-cell' : 'none';
-      document.getElementById('listTitle').textContent = isExecutor ? 'Menu Eksekutor — Daftar Usulan' : 'Menu Pengusul — Daftar Usulan';
+      document.getElementById('listTitle').textContent = isExecutor
+        ? 'Menu Eksekutor — Daftar Usulan'
+        : `Menu Pengusul — Usulan Saya (${currentUser.Nama})`;
 
       populateTokoDatalist();
       renderComplaintsTable(isExecutor);
+    }
+
+    function isOwnedByCurrentUser(item) {
+      if (!currentUser) return false;
+      const userNik = String(currentUser.NIK || '').trim();
+      const itemNik = String(item.NIK_Pengusul || '').trim();
+      if (itemNik) {
+        return itemNik === userNik;
+      }
+      const userNameLower = String(currentUser.Nama || '').trim().toLowerCase();
+      const itemPengusulLower = String(item.Pengusul || '').trim().toLowerCase();
+      return Boolean(userNameLower && itemPengusulLower.startsWith(userNameLower));
     }
 
     function renderComplaintsTable(isExecutor) {
       const tbody = document.getElementById('complaintsBody');
       tbody.innerHTML = '';
 
-      const list = dbState.complaints || [];
+      const allItems = dbState.complaints || [];
+      const list = isExecutor ? allItems : allItems.filter(isOwnedByCurrentUser);
       const colSpan = isExecutor ? 13 : 12;
+
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center;">Belum ada data usulan.</td></tr>`;
+        const emptyText = isExecutor
+          ? 'Belum ada data usulan.'
+          : 'Belum ada usulan yang Anda ajukan.';
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center;">${emptyText}</td></tr>`;
         return;
       }
 
