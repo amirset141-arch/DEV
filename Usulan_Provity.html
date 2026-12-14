@@ -38,10 +38,6 @@
       margin-bottom: 12px;
       background: #fff;
     }
-    input[type="file"] {
-      padding: 8px;
-      margin-bottom: 8px;
-    }
     textarea { min-height: 80px; resize: vertical; }
     button {
       width: 100%;
@@ -60,10 +56,27 @@
     .btn-secondary:hover { background: #475569; }
     .btn-amber { background: #d97706; width: auto; }
     .btn-amber:hover { background: #b45309; }
+    .btn-outline {
+      background: #f8fafc;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      width: auto;
+    }
+    .btn-outline:hover { background: #e2e8f0; }
     .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; }
     .error-text { color: #dc2626; font-size: 13px; margin-top: 8px; min-height: 18px; }
-    .photo-box {
+    .upload-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .file-box {
       margin-bottom: 12px;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
       display: none;
     }
     .photo-preview {
@@ -71,16 +84,17 @@
       max-height: 220px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
-      display: block;
+      display: none;
       margin-bottom: 8px;
     }
-    .photo-meta {
+    .file-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       font-size: 12px;
-      color: #4b5563;
+      color: #334155;
+      word-break: break-all;
     }
     .app-wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
     .topbar {
@@ -177,19 +191,32 @@
       <div class="card">
         <h2>Buat Usulan Baru</h2>
         <form id="createForm" onsubmit="handleCreateComplaint(event)">
+          <label for="tokoInput">Toko</label>
+          <input id="tokoInput" list="tokoDatalist" placeholder="Ketik kode atau nama toko..." autocomplete="off" required />
+          <datalist id="tokoDatalist"></datalist>
+
           <label for="perihalInput">Perihal</label>
           <input id="perihalInput" type="text" placeholder="Tuliskan judul / perihal singkat..." required />
+
           <label for="detailInput">Detail</label>
           <textarea id="detailInput" placeholder="Tuliskan detail usulan..." required></textarea>
-          <label for="fotoInput">Foto (Opsional — Bisa Langsung Foto atau Upload)</label>
-          <input id="fotoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoChange(event)" />
-          <div id="photoBox" class="photo-box">
+
+          <label>Foto / Dokumen (Opsional)</label>
+          <div class="upload-actions">
+            <button type="button" class="btn-outline" onclick="document.getElementById('cameraInput').click()">Ambil Foto</button>
+            <button type="button" class="btn-outline" onclick="document.getElementById('docInput').click()">Upload Foto / Dokumen</button>
+          </div>
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleAttachmentChange(event)" />
+          <input id="docInput" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" style="display:none;" onchange="handleAttachmentChange(event)" />
+
+          <div id="fileBox" class="file-box">
             <img id="photoPreview" class="photo-preview" alt="Pratinjau Foto" />
-            <div class="photo-meta">
-              <span id="photoFileName"></span>
-              <button type="button" class="btn-sm btn-secondary" onclick="clearPhoto()">Hapus Foto</button>
+            <div class="file-meta">
+              <span id="attachmentFileName"></span>
+              <button type="button" class="btn-sm btn-secondary" onclick="clearAttachment()">Hapus</button>
             </div>
           </div>
+
           <button id="submitUsulanBtn" type="submit">Kirim Usulan</button>
           <div id="createMsg" class="error-text"></div>
         </form>
@@ -292,11 +319,11 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbxcf3jDxc_66YW90E8DWpj0GFvHTr9Z94f5LCXXI1vtXrEqv1qAkeoaj6hvNTCKfA24/exec';
 
-    let dbState = { complaints: [], users: [] };
+    let dbState = { complaints: [], users: [], toko: [] };
     let currentUser = null;
     let pendingLoginUser = null;
     let activeEditId = null;
-    let selectedPhoto = { name: '', mimeType: '', base64: '', dataUrl: '' };
+    let selectedAttachment = { name: '', mimeType: '', base64: '' };
 
     window.addEventListener('DOMContentLoaded', () => {
       loadDataFromApi();
@@ -325,28 +352,35 @@
       return json.allData || json.data;
     }
 
-    function handlePhotoChange(e) {
+    function populateTokoDatalist() {
+      const datalist = document.getElementById('tokoDatalist');
+      if (!datalist) return;
+      datalist.innerHTML = '';
+
+      (dbState.toko || []).forEach(t => {
+        const kode = String(t.Kode_Toko || '').trim();
+        const nama = String(t.Nama_Toko || '').trim();
+        if (!kode && !nama) return;
+        const opt = document.createElement('option');
+        opt.value = kode && nama ? `${kode} - ${nama}` : (kode || nama);
+        datalist.appendChild(opt);
+      });
+    }
+
+    function handleAttachmentChange(e) {
       const file = e.target.files && e.target.files[0];
       const msgEl = document.getElementById('createMsg');
       msgEl.textContent = '';
 
       if (!file) {
-        clearPhoto();
+        clearAttachment();
         return;
       }
 
-      if (!file.type.startsWith('image/')) {
-        msgEl.style.color = '#dc2626';
-        msgEl.textContent = 'File harus berupa gambar/foto.';
-        clearPhoto();
-        return;
-      }
-
-      // Batasi ukuran mentah agar pengiriman ke Apps Script tetap ringan (maks 5 MB)
       if (file.size > 5 * 1024 * 1024) {
         msgEl.style.color = '#dc2626';
-        msgEl.textContent = 'Ukuran foto maksimal 5 MB.';
-        clearPhoto();
+        msgEl.textContent = 'Ukuran file maksimal 5 MB.';
+        clearAttachment();
         return;
       }
 
@@ -355,26 +389,38 @@
         const result = String(reader.result || '');
         const parts = result.split(',');
         const base64 = parts.length > 1 ? parts[1] : '';
-        selectedPhoto = {
+        selectedAttachment = {
           name: file.name,
-          mimeType: file.type,
-          base64: base64,
-          dataUrl: result
+          mimeType: file.type || 'application/octet-stream',
+          base64: base64
         };
-        document.getElementById('photoPreview').src = result;
-        document.getElementById('photoFileName').textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
-        document.getElementById('photoBox').style.display = 'block';
+
+        const previewEl = document.getElementById('photoPreview');
+        if (file.type && file.type.startsWith('image/')) {
+          previewEl.src = result;
+          previewEl.style.display = 'block';
+        } else {
+          previewEl.removeAttribute('src');
+          previewEl.style.display = 'none';
+        }
+
+        document.getElementById('attachmentFileName').textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+        document.getElementById('fileBox').style.display = 'block';
       };
       reader.readAsDataURL(file);
     }
 
-    function clearPhoto() {
-      selectedPhoto = { name: '', mimeType: '', base64: '', dataUrl: '' };
-      const input = document.getElementById('fotoInput');
-      if (input) input.value = '';
-      document.getElementById('photoPreview').removeAttribute('src');
-      document.getElementById('photoFileName').textContent = '';
-      document.getElementById('photoBox').style.display = 'none';
+    function clearAttachment() {
+      selectedAttachment = { name: '', mimeType: '', base64: '' };
+      const cam = document.getElementById('cameraInput');
+      const doc = document.getElementById('docInput');
+      if (cam) cam.value = '';
+      if (doc) doc.value = '';
+      const previewEl = document.getElementById('photoPreview');
+      previewEl.removeAttribute('src');
+      previewEl.style.display = 'none';
+      document.getElementById('attachmentFileName').textContent = '';
+      document.getElementById('fileBox').style.display = 'none';
     }
 
     async function loadDataFromApi() {
@@ -382,14 +428,16 @@
       const errEl = document.getElementById('loginError');
       btn.disabled = true;
       errEl.style.color = '#374151';
-      errEl.textContent = 'Memuat data pengguna...';
+      errEl.textContent = 'Memuat data...';
 
       try {
         const data = await apiGet('getAll');
         dbState = {
           complaints: (data && data.complaints) || [],
-          users: (data && data.users) || []
+          users: (data && data.users) || [],
+          toko: (data && data.toko) || []
         };
+        populateTokoDatalist();
         errEl.style.color = '#dc2626';
         errEl.textContent = '';
       } catch (err) {
@@ -474,6 +522,7 @@
       document.getElementById('actionHeader').style.display = isExecutor ? 'table-cell' : 'none';
       document.getElementById('listTitle').textContent = isExecutor ? 'Menu Eksekutor — Daftar Usulan' : 'Menu Pengusul — Daftar Usulan';
 
+      populateTokoDatalist();
       renderComplaintsTable(isExecutor);
     }
 
@@ -511,43 +560,57 @@
           <td>${escapeHtml(item.Tanggal_Selesai)}</td>
           <td>${escapeHtml(item.Progres_Persen)}</td>
           <td><span class="badge ${stClass}">${escapeHtml(st)}</span></td>
-          <td>${escapeHtml(item.Catatan)}</td>
+          <td>${formatCatatanWithLink(item.Catatan)}</td>
           ${actionCell}
         `;
         tbody.appendChild(tr);
       });
     }
 
+    function formatCatatanWithLink(text) {
+      const safe = escapeHtml(text);
+      return safe.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">Lihat Lampiran</a>');
+    }
+
     async function handleCreateComplaint(e) {
       e.preventDefault();
+      const tokoVal = document.getElementById('tokoInput').value.trim();
       const perihal = document.getElementById('perihalInput').value.trim();
       const detail = document.getElementById('detailInput').value.trim();
       const msgEl = document.getElementById('createMsg');
       const btn = document.getElementById('submitUsulanBtn');
 
-      if (!perihal || !detail) return;
+      if (!tokoVal || !perihal || !detail) return;
       btn.disabled = true;
       msgEl.style.color = '#1d4ed8';
-      msgEl.textContent = 'Menyimpan usulan ke spreadsheet...';
+      msgEl.textContent = 'Menyimpan usulan...';
 
       const todayStr = new Date().toISOString().slice(0, 10);
       const payload = {
         NIK_Pengusul: currentUser.NIK,
         Pengusul: `${currentUser.Nama} (${currentUser.Divisi})`,
+        Toko: tokoVal,
         Perihal: perihal,
         Tanggal_Usulan: todayStr,
         Catatan: detail,
-        Foto_Nama: selectedPhoto.name || '',
-        Foto_MimeType: selectedPhoto.mimeType || '',
-        Foto_Base64: selectedPhoto.base64 || ''
+        Lampiran_Nama: selectedAttachment.name || '',
+        Lampiran_MimeType: selectedAttachment.mimeType || '',
+        Lampiran_Base64: selectedAttachment.base64 || ''
       };
 
       try {
         const updatedAll = await apiPost('createComplaint', { data: payload });
-        if (updatedAll && updatedAll.complaints) dbState = updatedAll;
+        if (updatedAll && updatedAll.complaints) {
+          dbState = {
+            complaints: updatedAll.complaints || [],
+            users: updatedAll.users || dbState.users,
+            toko: updatedAll.toko || dbState.toko
+          };
+        }
+        document.getElementById('tokoInput').value = '';
         document.getElementById('perihalInput').value = '';
         document.getElementById('detailInput').value = '';
-        clearPhoto();
+        clearAttachment();
         msgEl.style.color = '#15803d';
         msgEl.textContent = 'Usulan berhasil dikirim.';
         renderSession();
@@ -574,7 +637,7 @@
 
       try {
         const updatedAll = await apiPost('updateComplaint', { data: updatedItem });
-        if (updatedAll && updatedAll.complaints) dbState = updatedAll;
+        if (updatedAll && updatedAll.complaints) dbState = Object.assign({}, dbState, updatedAll);
         renderSession();
       } catch (err) {
         alert('Gagal mengambil tiket: ' + err.message);
@@ -628,7 +691,7 @@
 
       try {
         const updatedAll = await apiPost('updateComplaint', { data: updatedItem });
-        if (updatedAll && updatedAll.complaints) dbState = updatedAll;
+        if (updatedAll && updatedAll.complaints) dbState = Object.assign({}, dbState, updatedAll);
         closeUpdateModal();
         renderSession();
       } catch (err) {
@@ -672,7 +735,7 @@
           }
         });
         if (updatedAll && updatedAll.users) {
-          dbState = updatedAll;
+          dbState = Object.assign({}, dbState, updatedAll);
           const updatedUser = dbState.users.find(u => String(u.NIK) === String(currentUser.NIK));
           if (updatedUser) currentUser = updatedUser;
         }
@@ -692,7 +755,8 @@
         const data = await apiGet('getAll');
         dbState = {
           complaints: (data && data.complaints) || [],
-          users: (data && data.users) || []
+          users: (data && data.users) || [],
+          toko: (data && data.toko) || []
         };
         renderSession();
       } catch (err) {
@@ -703,7 +767,7 @@
     function logout() {
       currentUser = null;
       pendingLoginUser = null;
-      clearPhoto();
+      clearAttachment();
       document.getElementById('nikInput').value = '';
       document.getElementById('loginError').textContent = '';
       document.getElementById('appView').style.display = 'none';
