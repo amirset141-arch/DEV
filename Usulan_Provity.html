@@ -96,7 +96,7 @@
       color: #334155;
       word-break: break-all;
     }
-    .app-wrap { max-width: 1320px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
+    .app-wrap { max-width: 1360px; margin: 0 auto; padding: 20px 16px 40px; display: none; }
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -124,6 +124,14 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; vertical-align: top; }
     th { background: #f8fafc; font-weight: 700; white-space: nowrap; }
+    th.sticky-col, td.sticky-col {
+      position: sticky;
+      right: 0;
+      background: #ffffff;
+      box-shadow: -2px 0 6px rgba(15, 23, 42, 0.06);
+      white-space: nowrap;
+    }
+    th.sticky-col { background: #f8fafc; z-index: 2; }
     .badge {
       display: inline-block;
       padding: 3px 8px;
@@ -234,18 +242,18 @@
           <thead>
             <tr>
               <th>ID</th>
-              <th>Pengusul</th>
               <th>Toko</th>
               <th>Perihal</th>
-              <th>Tgl Usulan</th>
               <th>Estimasi GO</th>
+              <th>Status</th>
+              <th>Progres</th>
+              <th>Pengusul</th>
+              <th>Tgl Usulan</th>
               <th>Eksekutor</th>
               <th>Tgl Diambil</th>
               <th>Tgl Selesai</th>
-              <th>Progres</th>
-              <th>Status</th>
               <th>Catatan</th>
-              <th id="actionHeader" style="display:none;">Aksi</th>
+              <th id="actionHeader" class="sticky-col" style="display:none;">Aksi</th>
             </tr>
           </thead>
           <tbody id="complaintsBody"></tbody>
@@ -552,7 +560,7 @@
         let actionCell = '';
         if (isExecutor) {
           const isUnassigned = !String(item.NIK_Eksekutor || '').trim();
-          actionCell = `<td>
+          actionCell = `<td class="sticky-col">
             ${isUnassigned ? `<button type="button" class="btn-sm" onclick="takeTicket('${escapeHtml(item.ID)}')">Ambil</button>` : ''}
             <button type="button" class="btn-sm btn-secondary" onclick="openUpdateModal('${escapeHtml(item.ID)}')">Update</button>
           </td>`;
@@ -560,20 +568,20 @@
 
         const tokoDisplay = item.Toko || extractTokoFromPerihal(item.Perihal);
         const perihalDisplay = item.Toko ? item.Perihal : stripTokoFromPerihal(item.Perihal);
-        const estimasiGoDisplay = item.Estimasi_GO || '';
+        const estimasiGoDisplay = item.Estimasi_GO || '-';
 
         tr.innerHTML = `
           <td><strong>${escapeHtml(item.ID)}</strong></td>
-          <td>${escapeHtml(item.Pengusul)}</td>
-          <td>${escapeHtml(tokoDisplay)}</td>
+          <td>${escapeHtml(item.Toko ? tokoDisplay : (tokoDisplay || '-'))}</td>
           <td>${escapeHtml(perihalDisplay)}</td>
-          <td>${escapeHtml(item.Tanggal_Usulan)}</td>
           <td>${escapeHtml(estimasiGoDisplay)}</td>
+          <td><span class="badge ${stClass}">${escapeHtml(st)}</span></td>
+          <td>${escapeHtml(item.Progres_Persen)}</td>
+          <td>${escapeHtml(item.Pengusul)}</td>
+          <td>${escapeHtml(item.Tanggal_Usulan)}</td>
           <td>${escapeHtml(item.Eksekutor)}</td>
           <td>${escapeHtml(item.Tanggal_Diambil)}</td>
           <td>${escapeHtml(item.Tanggal_Selesai)}</td>
-          <td>${escapeHtml(item.Progres_Persen)}</td>
-          <td><span class="badge ${stClass}">${escapeHtml(st)}</span></td>
           <td>${formatCatatanWithLink(item.Catatan)}</td>
           ${actionCell}
         `;
