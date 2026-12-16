@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Auto-Merge Master Target Promo — G305 Portal</title>
+  <title>Auto-Replace Master Target Promo — G305 Portal</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS for CSV & Excel parsing -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- JSZip for .zip archive extraction & export -->
+  <!-- JSZip for .zip archive extraction -->
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -53,11 +53,11 @@
     <header class="bg-white rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-brand-500 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2 flex-wrap">
-          <h1 class="text-lg sm:text-xl font-bold text-brand-500 tracking-tight">Auto-Merge Master Target Promo (Upsert Kolom D)</h1>
-          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 text-brand-600 border border-blue-200">G305 Portal</span>
+          <h1 class="text-lg sm:text-xl font-bold text-brand-500 tracking-tight">Auto-Replace Master Target Promo</h1>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 text-brand-600 border border-blue-200">Direct Spreadsheet Sync</span>
         </div>
         <p class="text-xs sm:text-sm text-slate-500 mt-1">
-          Terhubung langsung ke Google Sheets <code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">Master_Target_Promo</code>. Mencocokkan kolom D (<code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">promotion_code</code>): hapus baris lama jika kode promo ada di file baru, sisakan yang tidak ada, lalu sisipkan semua baris baru.
+          Cek kolom D (<code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">promotion_code</code>): hapus baris lama jika kode promo sama ada di file baru, sisakan yang tidak ada, insert baris baru, lalu langsung <strong>Replace isi Google Sheets</strong>.
         </p>
       </div>
       <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 self-start lg:self-auto shrink-0">
@@ -73,57 +73,39 @@
     <!-- ERROR / INFO MASTER ALERT -->
     <div id="masterErrorBox" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed"></div>
 
-    <!-- STEP 1: SUMBER FILE LAMA & UPLOAD FILE BARU -->
+    <!-- STEP 1 & 2: FILE LAMA & UPLOAD FILE BARU -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-      <!-- KIRI: FILE LAMA (MASTER) -->
+      <!-- KIRI: STATUS FILE LAMA (MASTER GOOGLE SHEETS) -->
       <section class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between gap-2 mb-3">
             <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-1.5">
               <i data-lucide="database" class="w-4 h-4 text-brand-500"></i>
-              <span>1. Sumber File Lama (Master)</span>
+              <span>1. Data Lama (Google Sheets Target)</span>
             </h2>
-            <span id="oldSourceBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800">Google Sheets</span>
+            <span id="connectionModeBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800">Terhubung</span>
           </div>
 
-          <!-- Toggle Sumber File Lama -->
-          <div class="grid grid-cols-2 gap-2 mb-3">
-            <label class="flex items-center gap-2 border border-brand-500 bg-brand-50/60 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-800" id="lblModeSheets">
-              <input type="radio" name="oldSourceMode" value="sheets" checked class="accent-brand-500" />
-              <span>Google Sheets Live</span>
-            </label>
-            <label class="flex items-center gap-2 border border-slate-200 bg-slate-50 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-700" id="lblModeManualOld">
-              <input type="radio" name="oldSourceMode" value="manual" class="accent-brand-500" />
-              <span>Upload File Lama</span>
-            </label>
-          </div>
-
-          <!-- Info Google Sheets -->
-          <div id="sheetsInfoCard" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-slate-500">Spreadsheet:</span>
+              <span class="text-slate-500">Target Spreadsheet:</span>
               <a href="https://docs.google.com/spreadsheets/d/1lccpsfUwz3S6hsPwpiIzKleGiVfwvrLcjtg_QuxiUKQ/edit" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-500 hover:underline inline-flex items-center gap-1">
                 <span>Master_Target_Promo</span>
                 <i data-lucide="external-link" class="w-3 h-3"></i>
               </a>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-500">Total Baris Lama:</span>
+              <span class="text-slate-500">Tab Sheet Target:</span>
+              <span class="font-mono font-semibold text-slate-700">Sheet1 (A:AK)</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">Total Baris Lama Saat Ini:</span>
               <span id="oldRowsCountLabel" class="font-bold text-slate-800 tabular-nums">0 baris</span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-slate-500">Kode Promo Unik (Kolom D):</span>
               <span id="oldPromoCountLabel" class="font-bold text-slate-800 tabular-nums">0 kode</span>
-            </div>
-          </div>
-
-          <!-- Dropzone File Lama Manual (Hidden by default) -->
-          <div id="manualOldZone" class="hidden">
-            <div id="dzOld" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/50 rounded-xl p-4 text-center cursor-pointer transition">
-              <input type="file" id="fileOld" accept=".csv,.zip,.xlsx,.xls" class="hidden" />
-              <p class="text-xs font-bold text-brand-500">Klik / seret File Lama (.CSV / .ZIP / .XLSX)</p>
-              <p id="manualOldFileName" class="text-[11px] text-slate-500 mt-1">Belum ada file lama manual dipilih</p>
             </div>
           </div>
         </div>
@@ -154,7 +136,7 @@
             </div>
             <p class="text-sm font-bold text-brand-500">Klik atau seret File Baru (.ZIP atau .CSV) ke sini</p>
             <p class="text-xs text-slate-500 mt-1">
-              Mendukung arsip <strong>.ZIP</strong> (otomatis ekstrak &amp; gabung semua CSV di dalamnya) maupun upload beberapa file <strong>.CSV</strong> sekaligus.
+              Mendukung arsip <strong>.ZIP</strong> (otomatis ekstrak &amp; gabung seluruh CSV di dalamnya) maupun upload beberapa file <strong>.CSV</strong> sekaligus.
             </p>
           </div>
 
@@ -173,33 +155,33 @@
 
     </div>
 
-    <!-- STEP 2: RINGKASAN LOGIKA UPSERT & TOMBOL DOWNLOAD -->
+    <!-- STEP 3: AUDIT & EKSEKUSI REPLACE ISI SPREADSHEET -->
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
         <div>
-          <h2 class="text-sm sm:text-base font-bold text-slate-800">3. Hasil Penggabungan &amp; Download (ZIP / CSV)</h2>
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">3. Verifikasi &amp; Replace Isi Spreadsheet</h2>
           <p class="text-xs text-slate-500 mt-0.5">
-            Baris lama dengan <code class="font-mono">promotion_code</code> sama dihapus &rarr; Baris lama yang tidak ada di file baru disisakan &rarr; Baris baru disisipkan.
+            Baris lama dengan <code class="font-mono">promotion_code</code> sama dihapus &rarr; Baris lama yang tidak ada di file baru disisakan &rarr; Baris baru disisipkan &rarr; Menimpa isi <strong>Sheet1</strong>.
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="csvDelimiter" class="px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white text-slate-700 font-medium">
-            <option value=",">Delimiter CSV: Koma ( , ) — Standar</option>
-            <option value="|">Delimiter CSV: Pipe ( | )</option>
-            <option value=";">Delimiter CSV: Titik Koma ( ; )</option>
-          </select>
-
-          <button id="btnDownloadCsv" type="button" disabled class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition inline-flex items-center gap-1.5">
-            <i data-lucide="file-text" class="w-4 h-4"></i>
-            <span>Download CSV</span>
-          </button>
-
-          <button id="btnDownloadZip" type="button" disabled class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition inline-flex items-center gap-1.5">
-            <i data-lucide="file-archive" class="w-4 h-4"></i>
-            <span>Download ZIP (CSV)</span>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button id="btnReplaceSheet" type="button" disabled class="px-5 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition inline-flex items-center gap-2">
+            <i data-lucide="refresh-cw" id="replaceIcon" class="w-4 h-4"></i>
+            <span id="replaceBtnText">Replace Isi Spreadsheet Sekarang</span>
           </button>
         </div>
+      </div>
+
+      <!-- BANNER SUKSES REPLACE -->
+      <div id="replaceSuccessBanner" class="hidden bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl p-3.5 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
+          <span id="replaceSuccessText">Spreadsheet berhasil diperbarui.</span>
+        </div>
+        <a href="https://docs.google.com/spreadsheets/d/1lccpsfUwz3S6hsPwpiIzKleGiVfwvrLcjtg_QuxiUKQ/edit" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition self-start sm:self-auto">
+          Buka Spreadsheet &rarr;
+        </a>
       </div>
 
       <!-- KARTU STATISTIK AUDIT -->
@@ -223,7 +205,7 @@
           <div id="statInsertedCodes" class="text-[10px] text-brand-600 mt-0.5">0 kode promo baru</div>
         </div>
         <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 col-span-2">
-          <div class="text-[11px] font-medium text-emerald-700">Total Baris Hasil Akhir</div>
+          <div class="text-[11px] font-medium text-emerald-700">Total Baris Hasil Akhir (Siap Replace)</div>
           <div id="statFinalTotal" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">0</div>
           <div id="statFinalUnique" class="text-[10px] text-emerald-700 mt-0.5">0 kode promo unik</div>
         </div>
@@ -259,7 +241,7 @@
       </div>
 
       <!-- PREVIEW TABEL -->
-      <div class="overflow-x-auto max-h-[460px] border border-slate-200 rounded-xl custom-scrollbar">
+      <div class="overflow-x-auto max-h-[440px] border border-slate-200 rounded-xl custom-scrollbar">
         <table id="previewTable" class="w-full border-collapse text-xs whitespace-nowrap">
           <thead class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 text-slate-700">
             <tr>
@@ -287,22 +269,20 @@
 
   <script>
     // =========================================================================
-    // KONFIGURASI GOOGLE SHEETS MASTER_TARGET_PROMO
+    // KONFIGURASI GOOGLE SHEETS MASTER_TARGET_PROMO & APPS SCRIPT WEB APP URL
     // =========================================================================
     const SHEET_ID = '1lccpsfUwz3S6hsPwpiIzKleGiVfwvrLcjtg_QuxiUKQ';
     const GVIZ_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
-    const EXPORT_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
+    const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyTjNjAoRabPnlxJcZxDW_4_ZZi_CK3NVZ5Y-Bb_hqiTUHa0KpyPyA4PKHOvu3LGlxHQA/exec';
 
     const state = {
-      oldMode: 'sheets', // 'sheets' | 'manual'
-      sheetsHeaders: [],
-      sheetsRows: [],
-      manualOldHeaders: [],
-      manualOldRows: [],
+      masterHeaders: [],
+      masterRows: [],
       newDatasets: [], // [{ fileName, headers, rows }]
       mergedHeaders: [],
       mergedRows: [], // [{ origin: 'KEPT' | 'NEW', promoCode: string, cells: string[] }]
       filteredRows: [],
+      isReplacing: false,
       stats: {
         oldTotal: 0,
         deletedRows: 0,
@@ -318,6 +298,10 @@
     };
 
     const el = (id) => document.getElementById(id);
+
+    function isInsideAppsScript() {
+      return typeof google !== 'undefined' && google.script && google.script.run;
+    }
 
     // =========================================================================
     // TOAST NOTIFICATION
@@ -337,7 +321,7 @@
       setTimeout(() => {
         box.style.opacity = '0';
         setTimeout(() => box.remove(), 300);
-      }, 4000);
+      }, 4500);
     }
 
     // =========================================================================
@@ -406,7 +390,6 @@
         rows.push(row);
       }
 
-      // Buang baris kosong di akhir
       while (rows.length > 0 && rows[rows.length - 1].every(c => String(c ?? '').trim() === '')) {
         rows.pop();
       }
@@ -417,76 +400,110 @@
       return String(val ?? '').trim().toUpperCase();
     }
 
-    // Cari indeks kolom promotion_code (default Kolom D = indeks 3 jika header cocok)
     function findPromoColIndex(headers) {
       const aliases = ['PROMOTION_CODE', 'KODE PROMO', 'KODE_PROMO', 'PROMO_CODE', 'PROMO CODE'];
       for (let i = 0; i < headers.length; i++) {
         const h = String(headers[i] || '').trim().toUpperCase();
         if (aliases.includes(h)) return i;
       }
-      // Fallback ke Kolom D (indeks 3) sesuai instruksi user
       return headers.length > 3 ? 3 : -1;
     }
 
     // =========================================================================
-    // 1. MUAT DATA LAMA DARI GOOGLE SHEETS (MASTER_TARGET_PROMO)
+    // 1. BACA DATA LAMA DARI GOOGLE SHEETS (MASTER_TARGET_PROMO)
     // =========================================================================
     async function loadMasterFromGoogleSheets(isManualRefresh = false) {
       const badge = el('masterBadge');
       const errBox = el('masterErrorBox');
 
-      badge.textContent = 'Mengunduh Master_Target_Promo...';
+      badge.textContent = 'Memuat Master_Target_Promo...';
       badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
       errBox.classList.add('hidden');
 
-      let csvText = null;
-      const urls = [`${GVIZ_CSV_URL}&t=${Date.now()}`, `${EXPORT_CSV_URL}&t=${Date.now()}`];
+      // Jalur 1: Langsung via google.script.run (jika dibuka dari URL Apps Script / Google Sites)
+      if (isInsideAppsScript()) {
+        el('connectionModeBadge').textContent = 'Apps Script Live';
 
-      for (const url of urls) {
-        try {
-          const resp = await fetch(url);
-          if (resp.ok) {
-            const txt = await resp.text();
-            if (txt && !txt.trim().startsWith('<!DOCTYPE html')) {
-              csvText = txt;
-              break;
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (res && res.success) {
+              state.masterHeaders = res.headers || [];
+              state.masterRows = res.rows || [];
+              badge.textContent = `Master Live (${state.masterRows.length.toLocaleString('id-ID')} baris • ${res.updatedAt})`;
+              badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+              if (isManualRefresh) showToast('Master_Target_Promo berhasil dimuat ulang.', 'success');
+              recomputeMerge();
+            } else {
+              showMasterLoadError(res ? res.error : 'Gagal membaca Master_Target_Promo.');
             }
+          })
+          .withFailureHandler((err) => {
+            showMasterLoadError('Apps Script Error: ' + err.message);
+          })
+          .getMasterPromoData();
+        return;
+      }
+
+      // Jalur 2: Jika dibuka via GitHub Pages (otomatis terhubung ke GAS_WEBAPP_URL)
+      el('connectionModeBadge').textContent = 'GitHub + Apps Script';
+
+      try {
+        // Coba baca cepat via GVIZ CSV
+        const resp = await fetch(`${GVIZ_CSV_URL}&t=${Date.now()}`);
+        if (resp.ok) {
+          const csvText = await resp.text();
+          if (csvText && !csvText.trim().startsWith('<!DOCTYPE html')) {
+            const aoa = parseDelimitedText(csvText, ',');
+            state.masterHeaders = aoa[0].map(h => String(h ?? '').trim());
+            state.masterRows = aoa.slice(1);
+
+            const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            badge.textContent = `Master Online (${state.masterRows.length.toLocaleString('id-ID')} baris • ${nowStr})`;
+            badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+
+            if (isManualRefresh) showToast('Master_Target_Promo berhasil disegarkan.', 'success');
+            recomputeMerge();
+            return;
           }
-        } catch (e) {
-          console.warn('Fetch attempt failed:', e);
         }
+      } catch (e) {
+        console.warn('GVIZ fallback ke Web App POST:', e);
       }
 
-      if (!csvText) {
-        badge.textContent = 'Gagal Memuat Sheets';
-        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800';
-        errBox.classList.remove('hidden');
-        errBox.innerHTML = '<strong>Gagal memuat Google Sheets!</strong> Pastikan spreadsheet <strong>Master_Target_Promo</strong> sudah diatur aksesnya menjadi <em>"Anyone with the link (Siapa saja yang memiliki link) &rarr; Viewer"</em>, atau gunakan opsi <strong>Upload File Lama</strong> di kartu kiri.';
-        return;
+      // Fallback baca lewat endpoint Web App URL jika spreadsheet private
+      try {
+        const resp = await fetch(GAS_WEBAPP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'getMasterPromoData' })
+        });
+        const res = await resp.json();
+        if (res && res.success) {
+          state.masterHeaders = res.headers || [];
+          state.masterRows = res.rows || [];
+          badge.textContent = `Master Live (${state.masterRows.length.toLocaleString('id-ID')} baris • ${res.updatedAt})`;
+          badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+          if (isManualRefresh) showToast('Master_Target_Promo berhasil disegarkan.', 'success');
+          recomputeMerge();
+        } else {
+          showMasterLoadError(res ? res.error : 'Gagal membaca Master_Target_Promo dari Web App.');
+        }
+      } catch (err) {
+        showMasterLoadError('Gagal memuat Master_Target_Promo: ' + err.message);
       }
+    }
 
-      const aoa = parseDelimitedText(csvText, ',');
-      if (aoa.length < 1) {
-        showToast('Data Google Sheets kosong.', 'error');
-        return;
-      }
-
-      state.sheetsHeaders = aoa[0].map(h => String(h ?? '').trim());
-      state.sheetsRows = aoa.slice(1);
-
-      const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-      badge.textContent = `Master Online (${state.sheetsRows.length.toLocaleString('id-ID')} baris • ${nowStr})`;
-      badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
-
-      if (isManualRefresh) {
-        showToast(`Master_Target_Promo berhasil disegarkan (${state.sheetsRows.length.toLocaleString('id-ID')} baris).`, 'success');
-      }
-
-      recomputeMerge();
+    function showMasterLoadError(msg) {
+      const badge = el('masterBadge');
+      badge.textContent = 'Gagal Memuat Sheets';
+      badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+      const errBox = el('masterErrorBox');
+      errBox.classList.remove('hidden');
+      errBox.textContent = msg;
     }
 
     // =========================================================================
-    // 2. PEMBACA FILE UPLOAD (.ZIP, .CSV, .XLSX)
+    // 2. PEMBACA FILE BARU (.ZIP / .CSV / .XLSX)
     // =========================================================================
     async function extractDatasetsFromFile(file) {
       const lower = file.name.toLowerCase();
@@ -561,29 +578,11 @@
       return results;
     }
 
-    async function handleManualOldUpload(file) {
-      try {
-        const extracted = await extractDatasetsFromFile(file);
-        if (extracted.length === 0) {
-          showToast('File lama kosong.', 'error');
-          return;
-        }
-        state.manualOldHeaders = extracted[0].headers;
-        state.manualOldRows = [];
-        extracted.forEach(ds => state.manualOldRows.push(...ds.rows));
-
-        el('manualOldFileName').textContent = `${file.name} (${state.manualOldRows.length.toLocaleString('id-ID')} baris)`;
-        showToast(`File lama "${file.name}" berhasil dimuat.`, 'success');
-        recomputeMerge();
-      } catch (err) {
-        showToast('Gagal membaca File Lama: ' + err.message, 'error');
-      }
-    }
-
     async function handleNewFilesUpload(fileList) {
       const files = Array.from(fileList);
       if (files.length === 0) return;
 
+      el('replaceSuccessBanner').classList.add('hidden');
       const badge = el('newBadge');
       badge.textContent = 'Memproses File Baru...';
       badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
@@ -601,7 +600,7 @@
         badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
 
         renderNewFileChips();
-        showToast(`Berhasil memuat ${added} sumber data baru (${totalNewRows.toLocaleString('id-ID')} baris).`, 'success');
+        showToast(`Berhasil membaca ${added} file baru (${totalNewRows.toLocaleString('id-ID')} baris).`, 'success');
         recomputeMerge();
       } catch (err) {
         badge.textContent = 'Gagal Membaca File';
@@ -627,7 +626,7 @@
       chips.innerHTML = '';
       state.newDatasets.forEach((ds, idx) => {
         const chip = document.createElement('span');
-        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-xs text-slate-700 shadow-2xs';
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-xs text-slate-700';
         chip.innerHTML = `
           <span class="font-medium truncate max-w-[220px]" title="${ds.fileName}">${ds.fileName}</span>
           <span class="text-[10px] font-semibold text-brand-600 bg-blue-50 px-1.5 py-0.5 rounded">${ds.rows.length.toLocaleString('id-ID')} brs</span>
@@ -643,13 +642,12 @@
     }
 
     // =========================================================================
-    // 3. INTI LOGIKA UPSERT (CEK KOLOM D: HAPUS YANG SAMA, SISAKAN, INSERT BARU)
+    // 3. INTI LOGIKA UPSERT (KOLOM D: HAPUS SAMA, SISAKAN, INSERT BARU)
     // =========================================================================
     function recomputeMerge() {
-      const oldHeaders = state.oldMode === 'sheets' ? state.sheetsHeaders : state.manualOldHeaders;
-      const oldRows = state.oldMode === 'sheets' ? state.sheetsRows : state.manualOldRows;
+      const oldHeaders = state.masterHeaders;
+      const oldRows = state.masterRows;
 
-      // Update info ringkas File Lama
       const oldPromoCol = findPromoColIndex(oldHeaders);
       const oldUniqueCodes = new Set();
       if (oldPromoCol >= 0) {
@@ -661,8 +659,7 @@
       el('oldRowsCountLabel').textContent = `${oldRows.length.toLocaleString('id-ID')} baris`;
       el('oldPromoCountLabel').textContent = `${oldUniqueCodes.size.toLocaleString('id-ID')} kode`;
 
-      // Tentukan header master gabungan
-      let baseHeaders = oldHeaders.length > 0
+      const baseHeaders = oldHeaders.length > 0
         ? [...oldHeaders]
         : (state.newDatasets.length > 0 ? [...state.newDatasets[0].headers] : []);
 
@@ -673,7 +670,6 @@
         return;
       }
 
-      // Cek apakah ada perbedaan jumlah/nama kolom di File Baru
       const structureWarnings = [];
       state.newDatasets.forEach(ds => {
         if (ds.headers.length !== baseHeaders.length) {
@@ -689,13 +685,11 @@
         diffAlert.classList.add('hidden');
       }
 
-      // Kumpulkan seluruh kode promo (Kolom D / promotion_code) dari File Baru
       const newPromoSet = new Set();
       const normalizedNewRows = [];
 
       for (const ds of state.newDatasets) {
         const dsPromoCol = findPromoColIndex(ds.headers);
-        // Peta indeks kolom file baru ke urutan header master
         const colMapping = baseHeaders.map((h, masterIdx) => {
           const exactIdx = ds.headers.findIndex(nh => nh.toLowerCase() === h.toLowerCase());
           if (exactIdx !== -1) return exactIdx;
@@ -719,7 +713,6 @@
         }
       }
 
-      // Filter File Lama: Jika promotion_code ada di File Baru -> HAPUS; jika tidak -> SISAKAN
       const keptOldRows = [];
       let deletedCount = 0;
       const deletedCodeSet = new Set();
@@ -744,9 +737,7 @@
         }
       }
 
-      // Gabungkan: Baris lama yang disisakan + Insert baris baru dari File Baru
       const finalMerged = [...keptOldRows, ...normalizedNewRows];
-
       const finalUniqueSet = new Set();
       for (const item of finalMerged) {
         if (item.promoCode) finalUniqueSet.add(item.promoCode);
@@ -785,18 +776,107 @@
         replacedBox.classList.remove('hidden');
         const previewCodes = s.deletedCodes.slice(0, 30).join(', ');
         const more = s.deletedCodes.length > 30 ? ` ... (+${s.deletedCodes.length - 30} kode lainnya)` : '';
-        replacedBox.innerHTML = `<strong>Kode Promo yang Di-replace (${s.deletedCodes.length} kode, ${s.deletedRows.toLocaleString('id-ID')} baris lama dihapus):</strong> <span class="font-mono">${previewCodes}${more}</span>`;
+        replacedBox.innerHTML = `<strong>Kode Promo yang Akan Di-replace (${s.deletedCodes.length} kode, ${s.deletedRows.toLocaleString('id-ID')} baris lama dihapus):</strong> <span class="font-mono">${previewCodes}${more}</span>`;
       } else {
         replacedBox.classList.add('hidden');
       }
 
-      const canDownload = state.mergedRows.length > 0;
-      el('btnDownloadCsv').disabled = !canDownload;
-      el('btnDownloadZip').disabled = !canDownload;
+      const canReplace = state.newDatasets.length > 0 && state.mergedRows.length > 0 && !state.isReplacing;
+      el('btnReplaceSheet').disabled = !canReplace;
     }
 
     // =========================================================================
-    // 4. PREVIEW TABEL & PAGINATION
+    // 4. EKSEKUSI REPLACE ISI SPREADSHEET LANGSUNG
+    // =========================================================================
+    async function executeReplaceSpreadsheet() {
+      if (state.newDatasets.length === 0 || state.mergedRows.length === 0 || state.isReplacing) return;
+
+      const s = state.stats;
+      const confirmMsg =
+        `Konfirmasi Replace Isi Google Sheets (Master_Target_Promo):\n\n` +
+        `• Baris Lama Dihapus : ${s.deletedRows.toLocaleString('id-ID')} baris (${s.deletedCodes.length} kode promo sama)\n` +
+        `• Baris Lama Disisakan: ${s.keptRows.toLocaleString('id-ID')} baris\n` +
+        `• Baris Baru Di-Insert : ${s.insertedRows.toLocaleString('id-ID')} baris\n` +
+        `• Total Baris Akhir   : ${s.finalTotal.toLocaleString('id-ID')} baris\n\n` +
+        `Lanjutkan menimpa isi Sheet1 sekarang?`;
+
+      if (!confirm(confirmMsg)) return;
+
+      setReplacingState(true);
+      const payload = {
+        headers: state.mergedHeaders,
+        rows: state.mergedRows.map(item => item.cells)
+      };
+
+      // Jalur 1: Eksekusi langsung via google.script.run
+      if (isInsideAppsScript()) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            setReplacingState(false);
+            if (res && res.success) {
+              onReplaceSuccess(res.totalRows, res.updatedAt);
+            } else {
+              showToast(res ? res.error : 'Gagal memperbarui spreadsheet.', 'error');
+            }
+          })
+          .withFailureHandler((err) => {
+            setReplacingState(false);
+            showToast('Apps Script Error: ' + err.message, 'error');
+          })
+          .replaceMasterPromoData(payload);
+        return;
+      }
+
+      // Jalur 2: Eksekusi dari GitHub Pages langsung ke GAS_WEBAPP_URL
+      try {
+        const resp = await fetch(GAS_WEBAPP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'replaceMasterPromoData', payload })
+        });
+        const res = await resp.json();
+        setReplacingState(false);
+
+        if (res && res.success) {
+          onReplaceSuccess(res.totalRows, res.updatedAt);
+        } else {
+          showToast(res ? res.error : 'Gagal memperbarui spreadsheet lewat Apps Script.', 'error');
+        }
+      } catch (err) {
+        setReplacingState(false);
+        showToast('Gagal terhubung ke Apps Script: ' + err.message, 'error');
+      }
+    }
+
+    function setReplacingState(loading) {
+      state.isReplacing = loading;
+      const btn = el('btnReplaceSheet');
+      const icon = el('replaceIcon');
+      const txt = el('replaceBtnText');
+
+      btn.disabled = loading;
+      if (loading) {
+        icon.classList.add('animate-spin');
+        txt.textContent = 'Sedang Mengganti Isi Spreadsheet...';
+      } else {
+        icon.classList.remove('animate-spin');
+        txt.textContent = 'Replace Isi Spreadsheet Sekarang';
+      }
+    }
+
+    function onReplaceSuccess(totalRows, updatedAt) {
+      const banner = el('replaceSuccessBanner');
+      banner.classList.remove('hidden');
+      el('replaceSuccessText').textContent = `Berhasil! Isi Master_Target_Promo (Sheet1) telah diganti dengan ${Number(totalRows).toLocaleString('id-ID')} baris pada ${updatedAt}.`;
+      showToast(`Spreadsheet berhasil di-replace (${Number(totalRows).toLocaleString('id-ID')} baris)!`, 'success');
+
+      state.newDatasets = [];
+      renderNewFileChips();
+      loadMasterFromGoogleSheets(false);
+    }
+
+    // =========================================================================
+    // 5. PREVIEW TABEL & PAGINATION
     // =========================================================================
     function applyPreviewFilter() {
       const q = el('searchPreviewInput').value.trim().toLowerCase();
@@ -824,7 +904,6 @@
         return;
       }
 
-      // Header: tambah kolom status di paling kiri untuk preview visual
       const trHead = document.createElement('tr');
       const thStatus = document.createElement('th');
       thStatus.className = 'px-3 py-2.5 text-left font-bold bg-slate-200/80 text-slate-700 border-b border-slate-200';
@@ -887,76 +966,7 @@
     }
 
     // =========================================================================
-    // 5. EXPORT KE CSV & ZIP
-    // =========================================================================
-    function buildCsvString() {
-      const delim = el('csvDelimiter').value;
-      const escapeCell = (val) => {
-        const s = String(val ?? '');
-        if (s.includes(delim) || s.includes('"') || s.includes('\n') || s.includes('\r')) {
-          return '"' + s.replace(/"/g, '""') + '"';
-        }
-        return s;
-      };
-
-      const lines = [state.mergedHeaders.map(escapeCell).join(delim)];
-      for (const item of state.mergedRows) {
-        lines.push(item.cells.map(escapeCell).join(delim));
-      }
-      return '\uFEFF' + lines.join('\r\n');
-    }
-
-    function getTimestampSuffix() {
-      const d = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
-    }
-
-    function downloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
-
-    el('btnDownloadCsv').addEventListener('click', () => {
-      if (state.mergedRows.length === 0) return;
-      const csvContent = buildCsvString();
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const fname = `Master_Target_Promo_Updated_${getTimestampSuffix()}.csv`;
-      downloadBlob(blob, fname);
-      showToast(`Berhasil mengunduh ${fname} (${state.mergedRows.length.toLocaleString('id-ID')} baris).`, 'success');
-    });
-
-    el('btnDownloadZip').addEventListener('click', async () => {
-      if (state.mergedRows.length === 0) return;
-      try {
-        const ts = getTimestampSuffix();
-        const csvName = `Master_Target_Promo_Updated_${ts}.csv`;
-        const zipName = `Master_Target_Promo_Updated_${ts}.zip`;
-        const csvContent = buildCsvString();
-
-        const zip = new JSZip();
-        zip.file(csvName, csvContent);
-        const zipBlob = await zip.generateAsync({
-          type: 'blob',
-          compression: 'DEFLATE',
-          compressionOptions: { level: 6 }
-        });
-
-        downloadBlob(zipBlob, zipName);
-        showToast(`Berhasil mengunduh ${zipName} (${state.mergedRows.length.toLocaleString('id-ID')} baris).`, 'success');
-      } catch (err) {
-        showToast('Gagal membuat file ZIP: ' + err.message, 'error');
-      }
-    });
-
-    // =========================================================================
-    // EVENT LISTENERS & DROPZONES
+    // EVENT LISTENERS
     // =========================================================================
     function bindDropzone(dzId, inputId, onFiles) {
       const dz = el(dzId);
@@ -980,27 +990,6 @@
       });
     }
 
-    document.querySelectorAll('input[name="oldSourceMode"]').forEach(radio => {
-      radio.addEventListener('change', (e) => {
-        state.oldMode = e.target.value;
-        const isSheets = state.oldMode === 'sheets';
-        el('sheetsInfoCard').classList.toggle('hidden', !isSheets);
-        el('manualOldZone').classList.toggle('hidden', isSheets);
-        el('oldSourceBadge').textContent = isSheets ? 'Google Sheets' : 'File Manual';
-
-        el('lblModeSheets').className = isSheets
-          ? 'flex items-center gap-2 border border-brand-500 bg-brand-50/60 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-800'
-          : 'flex items-center gap-2 border border-slate-200 bg-slate-50 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-700';
-
-        el('lblModeManualOld').className = !isSheets
-          ? 'flex items-center gap-2 border border-brand-500 bg-brand-50/60 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-800'
-          : 'flex items-center gap-2 border border-slate-200 bg-slate-50 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-700';
-
-        recomputeMerge();
-      });
-    });
-
-    bindDropzone('dzOld', 'fileOld', (files) => handleManualOldUpload(files[0]));
     bindDropzone('dzNew', 'fileNew', (files) => handleNewFilesUpload(files));
 
     el('btnClearNewFiles').addEventListener('click', () => {
@@ -1010,13 +999,13 @@
       showToast('Daftar File Baru dikosongkan.', 'info');
     });
 
+    el('btnReplaceSheet').addEventListener('click', executeReplaceSpreadsheet);
     el('btnReloadMaster').addEventListener('click', () => loadMasterFromGoogleSheets(true));
     el('searchPreviewInput').addEventListener('input', applyPreviewFilter);
     el('filterStatusSelect').addEventListener('change', applyPreviewFilter);
     el('prevPageBtn').addEventListener('click', () => { if (state.page > 1) { state.page--; renderTable(); } });
     el('nextPageBtn').addEventListener('click', () => { state.page++; renderTable(); });
 
-    // Inisialisasi
     if (window.lucide) lucide.createIcons();
     loadMasterFromGoogleSheets(false);
   </script>
