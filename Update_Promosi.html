@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto-Merge Master Target Promo — G305 Portal</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for CSV & Excel parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- JSZip for .zip archive extraction & export -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#005eb8',
+              600: '#004c97',
+              700: '#003a75',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased p-3 sm:p-5 min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-md"></div>
+
+  <div class="max-w-7xl mx-auto space-y-4">
+
+    <!-- HEADER -->
+    <header class="bg-white rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-brand-500 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-bold text-brand-500 tracking-tight">Auto-Merge Master Target Promo (Upsert Kolom D)</h1>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 text-brand-600 border border-blue-200">G305 Portal</span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          Terhubung langsung ke Google Sheets <code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">Master_Target_Promo</code>. Mencocokkan kolom D (<code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">promotion_code</code>): hapus baris lama jika kode promo ada di file baru, sisakan yang tidak ada, lalu sisipkan semua baris baru.
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 self-start lg:self-auto shrink-0">
+        <span id="masterBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+          Memuat Master...
+        </span>
+        <button id="btnReloadMaster" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:border-brand-500 hover:text-brand-500 hover:bg-brand-50 transition">
+          Refresh Master
+        </button>
+      </div>
+    </header>
+
+    <!-- ERROR / INFO MASTER ALERT -->
+    <div id="masterErrorBox" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed"></div>
+
+    <!-- STEP 1: SUMBER FILE LAMA & UPLOAD FILE BARU -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- KIRI: FILE LAMA (MASTER) -->
+      <section class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="database" class="w-4 h-4 text-brand-500"></i>
+              <span>1. Sumber File Lama (Master)</span>
+            </h2>
+            <span id="oldSourceBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800">Google Sheets</span>
+          </div>
+
+          <!-- Toggle Sumber File Lama -->
+          <div class="grid grid-cols-2 gap-2 mb-3">
+            <label class="flex items-center gap-2 border border-brand-500 bg-brand-50/60 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-800" id="lblModeSheets">
+              <input type="radio" name="oldSourceMode" value="sheets" checked class="accent-brand-500" />
+              <span>Google Sheets Live</span>
+            </label>
+            <label class="flex items-center gap-2 border border-slate-200 bg-slate-50 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-700" id="lblModeManualOld">
+              <input type="radio" name="oldSourceMode" value="manual" class="accent-brand-500" />
+              <span>Upload File Lama</span>
+            </label>
+          </div>
+
+          <!-- Info Google Sheets -->
+          <div id="sheetsInfoCard" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">Spreadsheet:</span>
+              <a href="https://docs.google.com/spreadsheets/d/1lccpsfUwz3S6hsPwpiIzKleGiVfwvrLcjtg_QuxiUKQ/edit" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-500 hover:underline inline-flex items-center gap-1">
+                <span>Master_Target_Promo</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">Total Baris Lama:</span>
+              <span id="oldRowsCountLabel" class="font-bold text-slate-800 tabular-nums">0 baris</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">Kode Promo Unik (Kolom D):</span>
+              <span id="oldPromoCountLabel" class="font-bold text-slate-800 tabular-nums">0 kode</span>
+            </div>
+          </div>
+
+          <!-- Dropzone File Lama Manual (Hidden by default) -->
+          <div id="manualOldZone" class="hidden">
+            <div id="dzOld" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/50 rounded-xl p-4 text-center cursor-pointer transition">
+              <input type="file" id="fileOld" accept=".csv,.zip,.xlsx,.xls" class="hidden" />
+              <p class="text-xs font-bold text-brand-500">Klik / seret File Lama (.CSV / .ZIP / .XLSX)</p>
+              <p id="manualOldFileName" class="text-[11px] text-slate-500 mt-1">Belum ada file lama manual dipilih</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+          <span>Kunci Pencocokan:</span>
+          <span class="font-mono font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">Kolom D (promotion_code)</span>
+        </div>
+      </section>
+
+      <!-- KANAN: UPLOAD FILE BARU (.ZIP / .CSV) -->
+      <section class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="file-plus-2" class="w-4 h-4 text-emerald-600"></i>
+              <span>2. Upload File Baru (.ZIP atau .CSV)</span>
+            </h2>
+            <span id="newBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+              Menunggu File Baru
+            </span>
+          </div>
+
+          <div id="dzNew" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/50 rounded-xl p-5 text-center cursor-pointer transition">
+            <input type="file" id="fileNew" accept=".zip,.csv,.txt,.xlsx,.xls" multiple class="hidden" />
+            <div class="mx-auto w-10 h-10 mb-2 rounded-full bg-brand-100 text-brand-500 flex items-center justify-center">
+              <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-bold text-brand-500">Klik atau seret File Baru (.ZIP atau .CSV) ke sini</p>
+            <p class="text-xs text-slate-500 mt-1">
+              Mendukung arsip <strong>.ZIP</strong> (otomatis ekstrak &amp; gabung semua CSV di dalamnya) maupun upload beberapa file <strong>.CSV</strong> sekaligus.
+            </p>
+          </div>
+
+          <!-- Daftar File Baru yang Terbaca -->
+          <div id="newFilesListBox" class="hidden mt-3 bg-blue-50/70 border border-blue-200 rounded-xl p-3">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-bold text-blue-900" id="newFilesHeader">File Baru Terbaca:</span>
+              <button type="button" id="btnClearNewFiles" class="text-rose-600 hover:underline font-semibold">Reset File Baru</button>
+            </div>
+            <div id="newFilesChips" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto custom-scrollbar"></div>
+          </div>
+        </div>
+
+        <div id="structureDiffAlert" class="hidden mt-3 bg-amber-50 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-xs"></div>
+      </section>
+
+    </div>
+
+    <!-- STEP 2: RINGKASAN LOGIKA UPSERT & TOMBOL DOWNLOAD -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">3. Hasil Penggabungan &amp; Download (ZIP / CSV)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Baris lama dengan <code class="font-mono">promotion_code</code> sama dihapus &rarr; Baris lama yang tidak ada di file baru disisakan &rarr; Baris baru disisipkan.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="csvDelimiter" class="px-2.5 py-2 text-xs rounded-lg border border-slate-300 bg-white text-slate-700 font-medium">
+            <option value=",">Delimiter CSV: Koma ( , ) — Standar</option>
+            <option value="|">Delimiter CSV: Pipe ( | )</option>
+            <option value=";">Delimiter CSV: Titik Koma ( ; )</option>
+          </select>
+
+          <button id="btnDownloadCsv" type="button" disabled class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition inline-flex items-center gap-1.5">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            <span>Download CSV</span>
+          </button>
+
+          <button id="btnDownloadZip" type="button" disabled class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition inline-flex items-center gap-1.5">
+            <i data-lucide="file-archive" class="w-4 h-4"></i>
+            <span>Download ZIP (CSV)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KARTU STATISTIK AUDIT -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-500">Baris File Lama</div>
+          <div id="statOldTotal" class="text-lg font-bold text-slate-800 mt-0.5 tabular-nums">0</div>
+        </div>
+        <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-rose-700">Baris Lama Dihapus</div>
+          <div id="statDeleted" class="text-lg font-bold text-rose-600 mt-0.5 tabular-nums">0</div>
+          <div id="statDeletedCodes" class="text-[10px] text-rose-600 mt-0.5">0 kode promo sama</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-500">Baris Lama Disisakan</div>
+          <div id="statKept" class="text-lg font-bold text-slate-800 mt-0.5 tabular-nums">0</div>
+        </div>
+        <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-brand-600">Baris Baru Di-Insert</div>
+          <div id="statInserted" class="text-lg font-bold text-brand-600 mt-0.5 tabular-nums">0</div>
+          <div id="statInsertedCodes" class="text-[10px] text-brand-600 mt-0.5">0 kode promo baru</div>
+        </div>
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 col-span-2">
+          <div class="text-[11px] font-medium text-emerald-700">Total Baris Hasil Akhir</div>
+          <div id="statFinalTotal" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">0</div>
+          <div id="statFinalUnique" class="text-[10px] text-emerald-700 mt-0.5">0 kode promo unik</div>
+        </div>
+      </div>
+
+      <!-- DAFTAR KODE PROMO YANG DIGANTI / DIHAPUS -->
+      <div id="replacedCodesBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900"></div>
+
+      <!-- FILTER & PENCARIAN PREVIEW -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+            <input id="searchPreviewInput" type="text" placeholder="Cari promotion_code, PLU, cabang..." class="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 w-64" />
+          </div>
+          <select id="filterStatusSelect" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-700 font-medium">
+            <option value="ALL">Semua Baris Hasil</option>
+            <option value="NEW">Hanya Baris Baru (Insert)</option>
+            <option value="KEPT">Hanya Baris Lama (Disisakan)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs text-slate-600">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-blue-100 border border-blue-400 inline-block"></span>
+            <span>Insert (File Baru)</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-slate-100 border border-slate-300 inline-block"></span>
+            <span>Disisakan (File Lama)</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- PREVIEW TABEL -->
+      <div class="overflow-x-auto max-h-[460px] border border-slate-200 rounded-xl custom-scrollbar">
+        <table id="previewTable" class="w-full border-collapse text-xs whitespace-nowrap">
+          <thead class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200 text-slate-700">
+            <tr>
+              <th class="px-3 py-2.5 text-left font-medium text-slate-400">
+                Memuat data Master_Target_Promo dan menunggu upload File Baru...
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+
+      <!-- PAGINATION -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 pt-1">
+        <div id="paginationInfo">Menampilkan 0 baris</div>
+        <div class="flex items-center gap-1.5">
+          <button id="prevPageBtn" type="button" disabled class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">Sebelumnya</button>
+          <span id="pageIndicator" class="px-2 font-medium">Hal 1 / 1</span>
+          <button id="nextPageBtn" type="button" disabled class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40">Berikutnya</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI GOOGLE SHEETS MASTER_TARGET_PROMO
+    // =========================================================================
+    const SHEET_ID = '1lccpsfUwz3S6hsPwpiIzKleGiVfwvrLcjtg_QuxiUKQ';
+    const GVIZ_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
+    const EXPORT_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`;
+
+    const state = {
+      oldMode: 'sheets', // 'sheets' | 'manual'
+      sheetsHeaders: [],
+      sheetsRows: [],
+      manualOldHeaders: [],
+      manualOldRows: [],
+      newDatasets: [], // [{ fileName, headers, rows }]
+      mergedHeaders: [],
+      mergedRows: [], // [{ origin: 'KEPT' | 'NEW', promoCode: string, cells: string[] }]
+      filteredRows: [],
+      stats: {
+        oldTotal: 0,
+        deletedRows: 0,
+        deletedCodes: [],
+        keptRows: 0,
+        insertedRows: 0,
+        insertedCodesCount: 0,
+        finalTotal: 0,
+        finalUniqueCodes: 0
+      },
+      page: 1,
+      pageSize: 100
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    // =========================================================================
+    // TOAST NOTIFICATION
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const box = document.createElement('div');
+      const colors = type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : type === 'warning'
+        ? 'bg-amber-600 text-white'
+        : type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-800 text-white';
+      box.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium pointer-events-auto transition-opacity duration-300`;
+      box.textContent = msg;
+      el('toastContainer').appendChild(box);
+      setTimeout(() => {
+        box.style.opacity = '0';
+        setTimeout(() => box.remove(), 300);
+      }, 4000);
+    }
+
+    // =========================================================================
+    // PARSER CSV & DELIMITER DETECTOR
+    // =========================================================================
+    function detectDelimiter(sampleText) {
+      const firstLine = (sampleText.split(/\r?\n/)[0] || '');
+      const candidates = [',', '|', ';', '\t'];
+      let best = ',';
+      let bestCount = 0;
+      for (const d of candidates) {
+        const c = firstLine.split(d).length - 1;
+        if (c > bestCount) {
+          bestCount = c;
+          best = d;
+        }
+      }
+      return best;
+    }
+
+    function parseDelimitedText(text, forcedDelim = null) {
+      const clean = text.replace(/^\uFEFF/, '');
+      const delim = forcedDelim || detectDelimiter(clean);
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (clean[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delim) {
+            row.push(field);
+            field = '';
+          } else if (ch === '\r') {
+            if (clean[i + 1] === '\n') i++;
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else if (ch === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field !== '' || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+
+      // Buang baris kosong di akhir
+      while (rows.length > 0 && rows[rows.length - 1].every(c => String(c ?? '').trim() === '')) {
+        rows.pop();
+      }
+      return rows;
+    }
+
+    function normalizePromoCode(val) {
+      return String(val ?? '').trim().toUpperCase();
+    }
+
+    // Cari indeks kolom promotion_code (default Kolom D = indeks 3 jika header cocok)
+    function findPromoColIndex(headers) {
+      const aliases = ['PROMOTION_CODE', 'KODE PROMO', 'KODE_PROMO', 'PROMO_CODE', 'PROMO CODE'];
+      for (let i = 0; i < headers.length; i++) {
+        const h = String(headers[i] || '').trim().toUpperCase();
+        if (aliases.includes(h)) return i;
+      }
+      // Fallback ke Kolom D (indeks 3) sesuai instruksi user
+      return headers.length > 3 ? 3 : -1;
+    }
+
+    // =========================================================================
+    // 1. MUAT DATA LAMA DARI GOOGLE SHEETS (MASTER_TARGET_PROMO)
+    // =========================================================================
+    async function loadMasterFromGoogleSheets(isManualRefresh = false) {
+      const badge = el('masterBadge');
+      const errBox = el('masterErrorBox');
+
+      badge.textContent = 'Mengunduh Master_Target_Promo...';
+      badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+      errBox.classList.add('hidden');
+
+      let csvText = null;
+      const urls = [`${GVIZ_CSV_URL}&t=${Date.now()}`, `${EXPORT_CSV_URL}&t=${Date.now()}`];
+
+      for (const url of urls) {
+        try {
+          const resp = await fetch(url);
+          if (resp.ok) {
+            const txt = await resp.text();
+            if (txt && !txt.trim().startsWith('<!DOCTYPE html')) {
+              csvText = txt;
+              break;
+            }
+          }
+        } catch (e) {
+          console.warn('Fetch attempt failed:', e);
+        }
+      }
+
+      if (!csvText) {
+        badge.textContent = 'Gagal Memuat Sheets';
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+        errBox.classList.remove('hidden');
+        errBox.innerHTML = '<strong>Gagal memuat Google Sheets!</strong> Pastikan spreadsheet <strong>Master_Target_Promo</strong> sudah diatur aksesnya menjadi <em>"Anyone with the link (Siapa saja yang memiliki link) &rarr; Viewer"</em>, atau gunakan opsi <strong>Upload File Lama</strong> di kartu kiri.';
+        return;
+      }
+
+      const aoa = parseDelimitedText(csvText, ',');
+      if (aoa.length < 1) {
+        showToast('Data Google Sheets kosong.', 'error');
+        return;
+      }
+
+      state.sheetsHeaders = aoa[0].map(h => String(h ?? '').trim());
+      state.sheetsRows = aoa.slice(1);
+
+      const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      badge.textContent = `Master Online (${state.sheetsRows.length.toLocaleString('id-ID')} baris • ${nowStr})`;
+      badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+
+      if (isManualRefresh) {
+        showToast(`Master_Target_Promo berhasil disegarkan (${state.sheetsRows.length.toLocaleString('id-ID')} baris).`, 'success');
+      }
+
+      recomputeMerge();
+    }
+
+    // =========================================================================
+    // 2. PEMBACA FILE UPLOAD (.ZIP, .CSV, .XLSX)
+    // =========================================================================
+    async function extractDatasetsFromFile(file) {
+      const lower = file.name.toLowerCase();
+      const results = [];
+
+      if (lower.endsWith('.zip')) {
+        const buf = await file.arrayBuffer();
+        const zip = await JSZip.loadAsync(buf);
+        const entries = Object.values(zip.files).filter(entry => {
+          if (entry.dir) return false;
+          const n = entry.name.toLowerCase();
+          if (n.startsWith('__macosx/') || entry.name.split('/').pop().startsWith('~$')) return false;
+          return n.endsWith('.csv') || n.endsWith('.txt') || n.endsWith('.xlsx') || n.endsWith('.xls');
+        });
+
+        if (entries.length === 0) {
+          throw new Error(`Tidak ditemukan file CSV/Excel di dalam arsip ${file.name}.`);
+        }
+
+        entries.sort((a, b) => a.name.localeCompare(b.name));
+
+        for (const entry of entries) {
+          const entryName = entry.name.split('/').pop();
+          if (entryName.toLowerCase().endsWith('.xlsx') || entryName.toLowerCase().endsWith('.xls')) {
+            const u8 = await entry.async('uint8array');
+            const wb = XLSX.read(u8, { type: 'array', raw: false });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+            if (aoa.length > 0) {
+              results.push({
+                fileName: `${file.name} › ${entryName}`,
+                headers: aoa[0].map(h => String(h ?? '').trim()),
+                rows: aoa.slice(1)
+              });
+            }
+          } else {
+            const txt = await entry.async('string');
+            const aoa = parseDelimitedText(txt);
+            if (aoa.length > 0) {
+              results.push({
+                fileName: `${file.name} › ${entryName}`,
+                headers: aoa[0].map(h => String(h ?? '').trim()),
+                rows: aoa.slice(1)
+              });
+            }
+          }
+        }
+      } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+        const u8 = new Uint8Array(await file.arrayBuffer());
+        const wb = XLSX.read(u8, { type: 'array', raw: false });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+        if (aoa.length > 0) {
+          results.push({
+            fileName: file.name,
+            headers: aoa[0].map(h => String(h ?? '').trim()),
+            rows: aoa.slice(1)
+          });
+        }
+      } else {
+        const txt = await file.text();
+        const aoa = parseDelimitedText(txt);
+        if (aoa.length > 0) {
+          results.push({
+            fileName: file.name,
+            headers: aoa[0].map(h => String(h ?? '').trim()),
+            rows: aoa.slice(1)
+          });
+        }
+      }
+
+      return results;
+    }
+
+    async function handleManualOldUpload(file) {
+      try {
+        const extracted = await extractDatasetsFromFile(file);
+        if (extracted.length === 0) {
+          showToast('File lama kosong.', 'error');
+          return;
+        }
+        state.manualOldHeaders = extracted[0].headers;
+        state.manualOldRows = [];
+        extracted.forEach(ds => state.manualOldRows.push(...ds.rows));
+
+        el('manualOldFileName').textContent = `${file.name} (${state.manualOldRows.length.toLocaleString('id-ID')} baris)`;
+        showToast(`File lama "${file.name}" berhasil dimuat.`, 'success');
+        recomputeMerge();
+      } catch (err) {
+        showToast('Gagal membaca File Lama: ' + err.message, 'error');
+      }
+    }
+
+    async function handleNewFilesUpload(fileList) {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      const badge = el('newBadge');
+      badge.textContent = 'Memproses File Baru...';
+      badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+
+      try {
+        let added = 0;
+        for (const f of files) {
+          const extracted = await extractDatasetsFromFile(f);
+          state.newDatasets.push(...extracted);
+          added += extracted.length;
+        }
+
+        const totalNewRows = state.newDatasets.reduce((sum, d) => sum + d.rows.length, 0);
+        badge.textContent = `${state.newDatasets.length} File Baru (${totalNewRows.toLocaleString('id-ID')} baris)`;
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+
+        renderNewFileChips();
+        showToast(`Berhasil memuat ${added} sumber data baru (${totalNewRows.toLocaleString('id-ID')} baris).`, 'success');
+        recomputeMerge();
+      } catch (err) {
+        badge.textContent = 'Gagal Membaca File';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderNewFileChips() {
+      const box = el('newFilesListBox');
+      const chips = el('newFilesChips');
+      if (state.newDatasets.length === 0) {
+        box.classList.add('hidden');
+        el('newBadge').textContent = 'Menunggu File Baru';
+        el('newBadge').className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+        return;
+      }
+
+      box.classList.remove('hidden');
+      const totalRows = state.newDatasets.reduce((s, d) => s + d.rows.length, 0);
+      el('newFilesHeader').textContent = `File Baru Aktif (${state.newDatasets.length} file • ${totalRows.toLocaleString('id-ID')} baris):`;
+
+      chips.innerHTML = '';
+      state.newDatasets.forEach((ds, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-xs text-slate-700 shadow-2xs';
+        chip.innerHTML = `
+          <span class="font-medium truncate max-w-[220px]" title="${ds.fileName}">${ds.fileName}</span>
+          <span class="text-[10px] font-semibold text-brand-600 bg-blue-50 px-1.5 py-0.5 rounded">${ds.rows.length.toLocaleString('id-ID')} brs</span>
+          <button type="button" data-idx="${idx}" class="text-slate-400 hover:text-rose-600 font-bold ml-0.5">&times;</button>
+        `;
+        chip.querySelector('button').addEventListener('click', () => {
+          state.newDatasets.splice(idx, 1);
+          renderNewFileChips();
+          recomputeMerge();
+        });
+        chips.appendChild(chip);
+      });
+    }
+
+    // =========================================================================
+    // 3. INTI LOGIKA UPSERT (CEK KOLOM D: HAPUS YANG SAMA, SISAKAN, INSERT BARU)
+    // =========================================================================
+    function recomputeMerge() {
+      const oldHeaders = state.oldMode === 'sheets' ? state.sheetsHeaders : state.manualOldHeaders;
+      const oldRows = state.oldMode === 'sheets' ? state.sheetsRows : state.manualOldRows;
+
+      // Update info ringkas File Lama
+      const oldPromoCol = findPromoColIndex(oldHeaders);
+      const oldUniqueCodes = new Set();
+      if (oldPromoCol >= 0) {
+        for (const r of oldRows) {
+          const code = normalizePromoCode(r[oldPromoCol]);
+          if (code) oldUniqueCodes.add(code);
+        }
+      }
+      el('oldRowsCountLabel').textContent = `${oldRows.length.toLocaleString('id-ID')} baris`;
+      el('oldPromoCountLabel').textContent = `${oldUniqueCodes.size.toLocaleString('id-ID')} kode`;
+
+      // Tentukan header master gabungan
+      let baseHeaders = oldHeaders.length > 0
+        ? [...oldHeaders]
+        : (state.newDatasets.length > 0 ? [...state.newDatasets[0].headers] : []);
+
+      if (baseHeaders.length === 0) {
+        state.mergedHeaders = [];
+        state.mergedRows = [];
+        applyPreviewFilter();
+        return;
+      }
+
+      // Cek apakah ada perbedaan jumlah/nama kolom di File Baru
+      const structureWarnings = [];
+      state.newDatasets.forEach(ds => {
+        if (ds.headers.length !== baseHeaders.length) {
+          structureWarnings.push(`${ds.fileName} (${ds.headers.length} kolom vs Master ${baseHeaders.length} kolom)`);
+        }
+      });
+
+      const diffAlert = el('structureDiffAlert');
+      if (structureWarnings.length > 0) {
+        diffAlert.classList.remove('hidden');
+        diffAlert.innerHTML = `<strong>Perhatian Struktur Kolom:</strong> ${structureWarnings.join('; ')}. Pemetaan otomatis menyesuaikan nama kolom.`;
+      } else {
+        diffAlert.classList.add('hidden');
+      }
+
+      // Kumpulkan seluruh kode promo (Kolom D / promotion_code) dari File Baru
+      const newPromoSet = new Set();
+      const normalizedNewRows = [];
+
+      for (const ds of state.newDatasets) {
+        const dsPromoCol = findPromoColIndex(ds.headers);
+        // Peta indeks kolom file baru ke urutan header master
+        const colMapping = baseHeaders.map((h, masterIdx) => {
+          const exactIdx = ds.headers.findIndex(nh => nh.toLowerCase() === h.toLowerCase());
+          if (exactIdx !== -1) return exactIdx;
+          return masterIdx < ds.headers.length ? masterIdx : -1;
+        });
+
+        for (const rawRow of ds.rows) {
+          if (rawRow.every(c => String(c ?? '').trim() === '')) continue;
+
+          const mappedCells = colMapping.map(srcIdx => (srcIdx >= 0 ? String(rawRow[srcIdx] ?? '') : ''));
+          const code = dsPromoCol >= 0
+            ? normalizePromoCode(rawRow[dsPromoCol])
+            : normalizePromoCode(mappedCells[3]);
+
+          if (code) newPromoSet.add(code);
+          normalizedNewRows.push({
+            origin: 'NEW',
+            promoCode: code,
+            cells: mappedCells
+          });
+        }
+      }
+
+      // Filter File Lama: Jika promotion_code ada di File Baru -> HAPUS; jika tidak -> SISAKAN
+      const keptOldRows = [];
+      let deletedCount = 0;
+      const deletedCodeSet = new Set();
+
+      for (const rawRow of oldRows) {
+        if (rawRow.every(c => String(c ?? '').trim() === '')) continue;
+
+        const paddedCells = baseHeaders.map((_, idx) => String(rawRow[idx] ?? ''));
+        const code = oldPromoCol >= 0
+          ? normalizePromoCode(rawRow[oldPromoCol])
+          : normalizePromoCode(paddedCells[3]);
+
+        if (code && newPromoSet.has(code)) {
+          deletedCount++;
+          deletedCodeSet.add(code);
+        } else {
+          keptOldRows.push({
+            origin: 'KEPT',
+            promoCode: code,
+            cells: paddedCells
+          });
+        }
+      }
+
+      // Gabungkan: Baris lama yang disisakan + Insert baris baru dari File Baru
+      const finalMerged = [...keptOldRows, ...normalizedNewRows];
+
+      const finalUniqueSet = new Set();
+      for (const item of finalMerged) {
+        if (item.promoCode) finalUniqueSet.add(item.promoCode);
+      }
+
+      state.mergedHeaders = baseHeaders;
+      state.mergedRows = finalMerged;
+      state.stats = {
+        oldTotal: oldRows.length,
+        deletedRows: deletedCount,
+        deletedCodes: Array.from(deletedCodeSet).sort(),
+        keptRows: keptOldRows.length,
+        insertedRows: normalizedNewRows.length,
+        insertedCodesCount: newPromoSet.size,
+        finalTotal: finalMerged.length,
+        finalUniqueCodes: finalUniqueSet.size
+      };
+
+      updateStatsAndButtons();
+      applyPreviewFilter();
+    }
+
+    function updateStatsAndButtons() {
+      const s = state.stats;
+      el('statOldTotal').textContent = s.oldTotal.toLocaleString('id-ID');
+      el('statDeleted').textContent = s.deletedRows.toLocaleString('id-ID');
+      el('statDeletedCodes').textContent = `${s.deletedCodes.length.toLocaleString('id-ID')} kode promo sama`;
+      el('statKept').textContent = s.keptRows.toLocaleString('id-ID');
+      el('statInserted').textContent = s.insertedRows.toLocaleString('id-ID');
+      el('statInsertedCodes').textContent = `${s.insertedCodesCount.toLocaleString('id-ID')} kode promo di file baru`;
+      el('statFinalTotal').textContent = s.finalTotal.toLocaleString('id-ID');
+      el('statFinalUnique').textContent = `${s.finalUniqueCodes.toLocaleString('id-ID')} kode promo unik`;
+
+      const replacedBox = el('replacedCodesBox');
+      if (s.deletedCodes.length > 0) {
+        replacedBox.classList.remove('hidden');
+        const previewCodes = s.deletedCodes.slice(0, 30).join(', ');
+        const more = s.deletedCodes.length > 30 ? ` ... (+${s.deletedCodes.length - 30} kode lainnya)` : '';
+        replacedBox.innerHTML = `<strong>Kode Promo yang Di-replace (${s.deletedCodes.length} kode, ${s.deletedRows.toLocaleString('id-ID')} baris lama dihapus):</strong> <span class="font-mono">${previewCodes}${more}</span>`;
+      } else {
+        replacedBox.classList.add('hidden');
+      }
+
+      const canDownload = state.mergedRows.length > 0;
+      el('btnDownloadCsv').disabled = !canDownload;
+      el('btnDownloadZip').disabled = !canDownload;
+    }
+
+    // =========================================================================
+    // 4. PREVIEW TABEL & PAGINATION
+    // =========================================================================
+    function applyPreviewFilter() {
+      const q = el('searchPreviewInput').value.trim().toLowerCase();
+      const statusFilter = el('filterStatusSelect').value;
+
+      state.filteredRows = state.mergedRows.filter(item => {
+        if (statusFilter !== 'ALL' && item.origin !== statusFilter) return false;
+        if (!q) return true;
+        return item.cells.some(c => c.toLowerCase().includes(q));
+      });
+
+      state.page = 1;
+      renderTable();
+    }
+
+    function renderTable() {
+      const thead = el('previewTable').querySelector('thead');
+      const tbody = el('previewTable').querySelector('tbody');
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+
+      if (state.mergedHeaders.length === 0) {
+        thead.innerHTML = `<tr><th class="px-3 py-2.5 text-left font-medium text-slate-400">Belum ada data yang dimuat.</th></tr>`;
+        el('paginationInfo').textContent = 'Menampilkan 0 baris';
+        return;
+      }
+
+      // Header: tambah kolom status di paling kiri untuk preview visual
+      const trHead = document.createElement('tr');
+      const thStatus = document.createElement('th');
+      thStatus.className = 'px-3 py-2.5 text-left font-bold bg-slate-200/80 text-slate-700 border-b border-slate-200';
+      thStatus.textContent = 'Status';
+      trHead.appendChild(thStatus);
+
+      state.mergedHeaders.forEach((h, idx) => {
+        const th = document.createElement('th');
+        const isPromoCol = idx === 3 || h.toLowerCase() === 'promotion_code';
+        th.className = `px-3 py-2.5 text-left font-bold border-b border-slate-200 ${isPromoCol ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'}`;
+        th.textContent = h || `Kolom_${idx + 1}`;
+        trHead.appendChild(th);
+      });
+      thead.appendChild(trHead);
+
+      const total = state.filteredRows.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * state.pageSize;
+      const end = Math.min(total, start + state.pageSize);
+      const slice = state.filteredRows.slice(start, end);
+
+      if (slice.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${state.mergedHeaders.length + 1}" class="px-4 py-8 text-center text-slate-400">Tidak ada baris yang cocok dengan pencarian/filter.</td></tr>`;
+      } else {
+        const frag = document.createDocumentFragment();
+        for (const item of slice) {
+          const tr = document.createElement('tr');
+          const isNew = item.origin === 'NEW';
+          tr.className = isNew ? 'bg-blue-50/60 hover:bg-blue-100/60' : 'hover:bg-slate-50';
+
+          const tdStatus = document.createElement('td');
+          tdStatus.className = 'px-3 py-1.5 border-b border-slate-100';
+          tdStatus.innerHTML = isNew
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500 text-white">INSERT</span>`
+            : `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">LAMA</span>`;
+          tr.appendChild(tdStatus);
+
+          for (let c = 0; c < state.mergedHeaders.length; c++) {
+            const td = document.createElement('td');
+            const val = item.cells[c] ?? '';
+            const isPromoCol = c === 3 || (state.mergedHeaders[c] || '').toLowerCase() === 'promotion_code';
+            td.className = `px-3 py-1.5 border-b border-slate-100 max-w-[260px] truncate ${isPromoCol ? 'font-mono font-bold text-slate-900' : 'text-slate-700'}`;
+            td.title = val;
+            td.textContent = val;
+            tr.appendChild(td);
+          }
+          frag.appendChild(tr);
+        }
+        tbody.appendChild(frag);
+      }
+
+      el('paginationInfo').textContent = total === 0
+        ? 'Menampilkan 0 baris'
+        : `Menampilkan ${(start + 1).toLocaleString('id-ID')} - ${end.toLocaleString('id-ID')} dari ${total.toLocaleString('id-ID')} baris`;
+      el('pageIndicator').textContent = `Hal ${state.page} / ${totalPages}`;
+      el('prevPageBtn').disabled = state.page <= 1;
+      el('nextPageBtn').disabled = state.page >= totalPages;
+    }
+
+    // =========================================================================
+    // 5. EXPORT KE CSV & ZIP
+    // =========================================================================
+    function buildCsvString() {
+      const delim = el('csvDelimiter').value;
+      const escapeCell = (val) => {
+        const s = String(val ?? '');
+        if (s.includes(delim) || s.includes('"') || s.includes('\n') || s.includes('\r')) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      };
+
+      const lines = [state.mergedHeaders.map(escapeCell).join(delim)];
+      for (const item of state.mergedRows) {
+        lines.push(item.cells.map(escapeCell).join(delim));
+      }
+      return '\uFEFF' + lines.join('\r\n');
+    }
+
+    function getTimestampSuffix() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    el('btnDownloadCsv').addEventListener('click', () => {
+      if (state.mergedRows.length === 0) return;
+      const csvContent = buildCsvString();
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const fname = `Master_Target_Promo_Updated_${getTimestampSuffix()}.csv`;
+      downloadBlob(blob, fname);
+      showToast(`Berhasil mengunduh ${fname} (${state.mergedRows.length.toLocaleString('id-ID')} baris).`, 'success');
+    });
+
+    el('btnDownloadZip').addEventListener('click', async () => {
+      if (state.mergedRows.length === 0) return;
+      try {
+        const ts = getTimestampSuffix();
+        const csvName = `Master_Target_Promo_Updated_${ts}.csv`;
+        const zipName = `Master_Target_Promo_Updated_${ts}.zip`;
+        const csvContent = buildCsvString();
+
+        const zip = new JSZip();
+        zip.file(csvName, csvContent);
+        const zipBlob = await zip.generateAsync({
+          type: 'blob',
+          compression: 'DEFLATE',
+          compressionOptions: { level: 6 }
+        });
+
+        downloadBlob(zipBlob, zipName);
+        showToast(`Berhasil mengunduh ${zipName} (${state.mergedRows.length.toLocaleString('id-ID')} baris).`, 'success');
+      } catch (err) {
+        showToast('Gagal membuat file ZIP: ' + err.message, 'error');
+      }
+    });
+
+    // =========================================================================
+    // EVENT LISTENERS & DROPZONES
+    // =========================================================================
+    function bindDropzone(dzId, inputId, onFiles) {
+      const dz = el(dzId);
+      const inp = el(inputId);
+      dz.addEventListener('click', () => inp.click());
+      dz.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dz.classList.add('border-brand-500', 'bg-brand-50');
+      });
+      dz.addEventListener('dragleave', () => {
+        dz.classList.remove('border-brand-500', 'bg-brand-50');
+      });
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('border-brand-500', 'bg-brand-50');
+        if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
+      });
+      inp.addEventListener('change', (e) => {
+        if (e.target.files.length) onFiles(e.target.files);
+        e.target.value = '';
+      });
+    }
+
+    document.querySelectorAll('input[name="oldSourceMode"]').forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        state.oldMode = e.target.value;
+        const isSheets = state.oldMode === 'sheets';
+        el('sheetsInfoCard').classList.toggle('hidden', !isSheets);
+        el('manualOldZone').classList.toggle('hidden', isSheets);
+        el('oldSourceBadge').textContent = isSheets ? 'Google Sheets' : 'File Manual';
+
+        el('lblModeSheets').className = isSheets
+          ? 'flex items-center gap-2 border border-brand-500 bg-brand-50/60 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-800'
+          : 'flex items-center gap-2 border border-slate-200 bg-slate-50 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-700';
+
+        el('lblModeManualOld').className = !isSheets
+          ? 'flex items-center gap-2 border border-brand-500 bg-brand-50/60 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-800'
+          : 'flex items-center gap-2 border border-slate-200 bg-slate-50 rounded-lg p-2.5 cursor-pointer text-xs font-semibold text-slate-700';
+
+        recomputeMerge();
+      });
+    });
+
+    bindDropzone('dzOld', 'fileOld', (files) => handleManualOldUpload(files[0]));
+    bindDropzone('dzNew', 'fileNew', (files) => handleNewFilesUpload(files));
+
+    el('btnClearNewFiles').addEventListener('click', () => {
+      state.newDatasets = [];
+      renderNewFileChips();
+      recomputeMerge();
+      showToast('Daftar File Baru dikosongkan.', 'info');
+    });
+
+    el('btnReloadMaster').addEventListener('click', () => loadMasterFromGoogleSheets(true));
+    el('searchPreviewInput').addEventListener('input', applyPreviewFilter);
+    el('filterStatusSelect').addEventListener('change', applyPreviewFilter);
+    el('prevPageBtn').addEventListener('click', () => { if (state.page > 1) { state.page--; renderTable(); } });
+    el('nextPageBtn').addEventListener('click', () => { state.page++; renderTable(); });
+
+    // Inisialisasi
+    if (window.lucide) lucide.createIcons();
+    loadMasterFromGoogleSheets(false);
+  </script>
+</body>
+</html>
