@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Viewer Data Listing</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Library Parsing & Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .table-container::-webkit-scrollbar { height: 8px; width: 8px; }
+    .table-container::-webkit-scrollbar-track { background: #f1f5f9; }
+    .table-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .table-container::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background-color: #e2e8f0; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-emerald-500 p-2 rounded-lg font-bold text-lg leading-none">LS</div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">Listing Viewer</h1>
+          <p class="text-xs text-slate-300" id="statusText">Menyiapkan data...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="fetchGoogleSheet()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm">
+          Muat Ulang Google Sheet
+        </button>
+        <button onclick="openExportModal()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm flex items-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 py-5 space-y-4">
+
+    <!-- Notice / Pesan Informasi (Pengganti alert) -->
+    <div id="alertBox" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-xl flex items-start justify-between gap-3">
+      <div id="alertMessage"></div>
+      <button onclick="document.getElementById('alertBox').classList.add('hidden')" class="text-amber-600 font-bold text-lg leading-none">&times;</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium uppercase">Total Baris (Hasil Filter)</p>
+        <p class="text-2xl font-bold text-slate-900 mt-1" id="kpiRows">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium uppercase">Total Semua Baris</p>
+        <p class="text-2xl font-bold text-emerald-600 mt-1" id="kpiTotalRows">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium uppercase">Jumlah Kolom</p>
+        <p class="text-2xl font-bold text-indigo-600 mt-1" id="kpiCols">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium uppercase">Halaman Aktif</p>
+        <p class="text-2xl font-bold text-amber-600 mt-1" id="kpiPage">1 / 1</p>
+      </div>
+    </section>
+
+    <!-- Search & Dynamic Filters -->
+    <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3" id="filterBar">
+        <div class="md:col-span-5">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Pencarian Cepat (Semua Kolom)</label>
+          <input type="text" id="searchInput" oninput="debouncedFilter()" placeholder="Ketik kata kunci pencarian..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">KD_PAKET</label>
+          <select id="filterKdPaket" onchange="applyFilters()" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="">Semua KD_PAKET</option>
+          </select>
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">KD_PLU</label>
+          <select id="filterKdPlu" onchange="applyFilters()" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="">Semua KD_PLU</option>
+          </select>
+        </div>
+        <div class="md:col-span-1 flex items-end">
+          <button onclick="resetFilters()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Top Controls -->
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div class="flex items-center gap-2">
+          <span>Tampilkan</span>
+          <select id="pageSize" onchange="changePageSize()" class="border border-slate-300 rounded px-2 py-1 bg-white">
+            <option value="50">50</option>
+            <option value="100" selected>100</option>
+            <option value="250">250</option>
+            <option value="500">500</option>
+          </select>
+          <span>baris per halaman</span>
+        </div>
+        <div id="pageInfo">Menampilkan 0 - 0 dari 0 baris</div>
+      </div>
+
+      <!-- Table Wrapper -->
+      <div class="table-container overflow-x-auto max-h-[60vh]" id="tableWrapper">
+        <table class="w-full text-left border-collapse text-xs" id="mainTable">
+          <thead class="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-300">
+            <tr id="tableHead"></tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Controls -->
+      <div class="px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+        <button onclick="prevPage()" id="btnPrev" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-100 disabled:opacity-40">
+          &laquo; Sebelumnya
+        </button>
+        <div class="text-xs font-medium text-slate-600" id="pageNumber">Halaman 1 / 1</div>
+        <button onclick="nextPage()" id="btnNext" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-100 disabled:opacity-40">
+          Berikutnya &raquo;
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Pengaturan Export -->
+  <div id="exportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Pengaturan Export Data</h2>
+          <p class="text-xs text-slate-500">Pilih cakupan baris, kolom, dan format file yang diinginkan.</p>
+        </div>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none font-bold">&times;</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- Cakupan Baris -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-2">1. Cakupan Baris</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex items-start gap-2.5 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition">
+              <input type="radio" name="exportScope" value="filtered" checked class="mt-0.5 text-emerald-600 focus:ring-emerald-500" />
+              <div>
+                <p class="text-sm font-semibold text-slate-800">Semua Hasil Filter</p>
+                <p class="text-xs text-slate-500" id="exportFilteredCount">0 baris</p>
+              </div>
+            </label>
+            <label class="flex items-start gap-2.5 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition">
+              <input type="radio" name="exportScope" value="page" class="mt-0.5 text-emerald-600 focus:ring-emerald-500" />
+              <div>
+                <p class="text-sm font-semibold text-slate-800">Halaman Saat Ini Saja</p>
+                <p class="text-xs text-slate-500" id="exportPageCount">0 baris</p>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Pilih Kolom -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-bold text-slate-700 uppercase">2. Pilih Kolom yang Di-export</label>
+            <div class="flex gap-2">
+              <button type="button" onclick="toggleAllExportCols(true)" class="text-xs font-semibold text-emerald-600 hover:underline">Pilih Semua</button>
+              <span class="text-slate-300">|</span>
+              <button type="button" onclick="toggleAllExportCols(false)" class="text-xs font-semibold text-slate-500 hover:underline">Kosongkan</button>
+            </div>
+          </div>
+          <div id="exportColumnsList" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <!-- Checkbox kolom dirender dinamis -->
+          </div>
+        </div>
+
+        <!-- Pilih Format -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-2">3. Pilih Format Export</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button onclick="executeExport('csv')" class="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 transition gap-1">
+              <span class="text-sm font-bold text-emerald-700">CSV</span>
+              <span class="text-[11px] text-slate-500">.csv</span>
+            </button>
+            <button onclick="executeExport('xlsx')" class="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 hover:border-green-500 hover:bg-green-50 transition gap-1">
+              <span class="text-sm font-bold text-green-700">Excel</span>
+              <span class="text-[11px] text-slate-500">.xlsx</span>
+            </button>
+            <button onclick="executeExport('pdf')" class="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 hover:border-rose-500 hover:bg-rose-50 transition gap-1">
+              <span class="text-sm font-bold text-rose-700">PDF</span>
+              <span class="text-[11px] text-slate-500">.pdf</span>
+            </button>
+            <button onclick="executeExport('png')" class="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50 transition gap-1">
+              <span class="text-sm font-bold text-indigo-700">Gambar</span>
+              <span class="text-[11px] text-slate-500">.png</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeExportModal()" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container tersembunyi untuk render gambar PNG -->
+  <div id="exportImageContainer" class="fixed -left-[9999px] top-0 bg-white p-6"></div>
+
+  <script>
+    const SHEET_ID = "1dm9OXKBEIszhW_9ek7ZNvRBkD_0K12OBcTLwP4JQeks";
+    const SHEET_NAME = "Listing";
+    const GVIZ_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
+
+    let COLUMNS = [];
+    let rawData = [];
+    let filteredData = [];
+    let currentPage = 1;
+    let pageSize = 100;
+    let sortCol = null;
+    let sortAsc = true;
+    let filterTimeout = null;
+
+    // Data contoh jika akses langsung ke Google Sheet diblokir (CORS/Privat)
+    const SAMPLE_DATA = [
+      { KD_PAKET: "BLMODG305", KD_PLU: "10001234", NAMA_BARANG: "PRODUK CONTOH A", STATUS: "AKTIF" },
+      { KD_PAKET: "BLMODG305", KD_PLU: "10005678", NAMA_BARANG: "PRODUK CONTOH B", STATUS: "AKTIF" },
+      { KD_PAKET: "MDLVIR", KD_PLU: "20001122", NAMA_BARANG: "PRODUK CONTOH C", STATUS: "AKTIF" },
+      { KD_PAKET: "MDLVIR", KD_PLU: "20003344", NAMA_BARANG: "PRODUK CONTOH D", STATUS: "NONAKTIF" }
+    ];
+
+    function setStatus(msg) {
+      document.getElementById("statusText").textContent = msg;
+    }
+
+    function showAlert(msg) {
+      document.getElementById("alertMessage").innerHTML = msg;
+      document.getElementById("alertBox").classList.remove("hidden");
+    }
+
+    // Ambil data dari Google Sheets
+    function fetchGoogleSheet() {
+      setStatus(`Mengambil data dari sheet "${SHEET_NAME}"...`);
+      Papa.parse(GVIZ_CSV_URL, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          if (results.data && results.data.length > 0 && results.meta && results.meta.fields.length > 0) {
+            COLUMNS = results.meta.fields.filter(f => f && f.trim() !== "");
+            loadData(results.data, `Google Sheets (${SHEET_NAME})`);
+          } else {
+            fallbackToSample(`Tidak dapat membaca data dari sheet <b>${SHEET_NAME}</b>. Pastikan akses spreadsheet disetel ke <b>Anyone with the link can view</b> dan nama tab sesuai.`);
+          }
+        },
+        error: function() {
+          fallbackToSample(`Akses langsung ke Google Sheets diblokir (CORS atau sheet bersifat privat). Menampilkan <b>data contoh</b>.`);
+        }
+      });
+    }
+
+    function fallbackToSample(reason) {
+      showAlert(reason);
+      COLUMNS = Object.keys(SAMPLE_DATA[0]);
+      loadData(SAMPLE_DATA, "Data Contoh (Fallback)");
+    }
+
+    function loadData(rows, sourceLabel) {
+      rawData = rows.map(r => {
+        const clean = {};
+        COLUMNS.forEach(c => clean[c] = String(r[c] ?? "").trim());
+        return clean;
+      });
+
+      renderHeader();
+      populateSpecificFilters();
+      applyFilters();
+      setStatus(`Sumber: ${sourceLabel} • ${rawData.length.toLocaleString("id-ID")} baris dimuat`);
+    }
+
+    function renderHeader() {
+      const tr = document.getElementById("tableHead");
+      tr.innerHTML = COLUMNS.map(col => `
+        <th class="sortable px-3 py-2.5 whitespace-nowrap font-semibold" onclick="sortBy('${col.replace(/'/g, "\\'")}')">
+          ${col} ${sortCol === col ? (sortAsc ? "▲" : "▼") : ""}
+        </th>
+      `).join("");
+    }
+
+    // Cari nama kolom yang sesuai (case-insensitive) untuk KD_PAKET dan KD_PLU
+    function findColumnName(target) {
+      return COLUMNS.find(c => c.trim().toLowerCase() === target.toLowerCase()) || null;
+    }
+
+    function populateSpecificFilters() {
+      const colPaket = findColumnName("KD_PAKET");
+      const colPlu = findColumnName("KD_PLU");
+
+      const selPaket = document.getElementById("filterKdPaket");
+      if (colPaket) {
+        const uniquePaket = [...new Set(rawData.map(r => r[colPaket]).filter(Boolean))].sort();
+        selPaket.innerHTML = `<option value="">Semua KD_PAKET</option>` +
+          uniquePaket.map(v => `<option value="${v.replace(/"/g, "&quot;")}">${v}</option>`).join("");
+        selPaket.disabled = false;
+      } else {
+        selPaket.innerHTML = `<option value="">Kolom tidak ditemukan</option>`;
+        selPaket.disabled = true;
+      }
+
+      const selPlu = document.getElementById("filterKdPlu");
+      if (colPlu) {
+        const uniquePlu = [...new Set(rawData.map(r => r[colPlu]).filter(Boolean))].sort();
+        selPlu.innerHTML = `<option value="">Semua KD_PLU</option>` +
+          uniquePlu.map(v => `<option value="${v.replace(/"/g, "&quot;")}">${v}</option>`).join("");
+        selPlu.disabled = false;
+      } else {
+        selPlu.innerHTML = `<option value="">Kolom tidak ditemukan</option>`;
+        selPlu.disabled = true;
+      }
+    }
+
+    function debouncedFilter() {
+      clearTimeout(filterTimeout);
+      filterTimeout = setTimeout(applyFilters, 200);
+    }
+
+    function applyFilters() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const fPaket = document.getElementById("filterKdPaket").value;
+      const fPlu = document.getElementById("filterKdPlu").value;
+      const colPaket = findColumnName("KD_PAKET");
+      const colPlu = findColumnName("KD_PLU");
+
+      filteredData = rawData.filter(r => {
+        if (fPaket && colPaket && r[colPaket] !== fPaket) return false;
+        if (fPlu && colPlu && r[colPlu] !== fPlu) return false;
+        if (q) {
+          for (let i = 0; i < COLUMNS.length; i++) {
+            if (r[COLUMNS[i]].toLowerCase().includes(q)) return true;
+          }
+          return false;
+        }
+        return true;
+      });
+
+      currentPage = 1;
+      updateKPI();
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("filterKdPaket").value = "";
+      document.getElementById("filterKdPlu").value = "";
+      sortCol = null;
+      renderHeader();
+      applyFilters();
+    }
+
+    function updateKPI() {
+      const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
+      document.getElementById("kpiRows").textContent = filteredData.length.toLocaleString("id-ID");
+      document.getElementById("kpiTotalRows").textContent = rawData.length.toLocaleString("id-ID");
+      document.getElementById("kpiCols").textContent = COLUMNS.length.toLocaleString("id-ID");
+      document.getElementById("kpiPage").textContent = `${currentPage} / ${totalPages}`;
+    }
+
+    function sortBy(col) {
+      if (sortCol === col) {
+        sortAsc = !sortAsc;
+      } else {
+        sortCol = col;
+        sortAsc = true;
+      }
+      filteredData.sort((a, b) => {
+        const va = a[col];
+        const vb = b[col];
+        const na = Number(va), nb = Number(vb);
+        if (!isNaN(na) && !isNaN(nb) && va !== "" && vb !== "") {
+          return sortAsc ? na - nb : nb - na;
+        }
+        return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+      });
+      renderHeader();
+      renderTable();
+    }
+
+    function getCurrentPageRows() {
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, filteredData.length);
+      return filteredData.slice(start, end);
+    }
+
+    function renderTable() {
+      const total = filteredData.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, total);
+      const pageRows = filteredData.slice(start, end);
+
+      const tbody = document.getElementById("tableBody");
+      if (pageRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${Math.max(1, COLUMNS.length)}" class="text-center py-8 text-slate-400">Tidak ada data yang sesuai dengan filter.</td></tr>`;
+      } else {
+        tbody.innerHTML = pageRows.map(r => `
+          <tr class="hover:bg-emerald-50/40 transition">
+            ${COLUMNS.map(c => `<td class="px-3 py-2 whitespace-nowrap text-slate-700">${r[c] || "-"}</td>`).join("")}
+          </tr>
+        `).join("");
+      }
+
+      document.getElementById("pageInfo").textContent = total === 0
+        ? "Menampilkan 0 - 0 dari 0 baris"
+        : `Menampilkan ${(start + 1).toLocaleString("id-ID")} - ${end.toLocaleString("id-ID")} dari ${total.toLocaleString("id-ID")} baris`;
+      document.getElementById("pageNumber").textContent = `Halaman ${currentPage} / ${totalPages}`;
+      document.getElementById("kpiPage").textContent = `${currentPage} / ${totalPages}`;
+      document.getElementById("btnPrev").disabled = currentPage <= 1;
+      document.getElementById("btnNext").disabled = currentPage >= totalPages;
+    }
+
+    function changePageSize() {
+      pageSize = Number(document.getElementById("pageSize").value);
+      currentPage = 1;
+      renderTable();
+    }
+
+    function prevPage() {
+      if (currentPage > 1) { currentPage--; renderTable(); }
+    }
+
+    function nextPage() {
+      const totalPages = Math.ceil(filteredData.length / pageSize);
+      if (currentPage < totalPages) { currentPage++; renderTable(); }
+    }
+
+    // ---- Modal & Logika Export ----
+    function openExportModal() {
+      document.getElementById("exportFilteredCount").textContent = `${filteredData.length.toLocaleString("id-ID")} baris`;
+      document.getElementById("exportPageCount").textContent = `${getCurrentPageRows().length.toLocaleString("id-ID")} baris`;
+
+      const colContainer = document.getElementById("exportColumnsList");
+      colContainer.innerHTML = COLUMNS.map(c => `
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+          <input type="checkbox" class="export-col-cb rounded text-emerald-600 focus:ring-emerald-500" value="${c.replace(/"/g, "&quot;")}" checked />
+          <span class="truncate" title="${c}">${c}</span>
+        </label>
+      `).join("");
+
+      document.getElementById("exportModal").classList.remove("hidden");
+    }
+
+    function closeExportModal() {
+      document.getElementById("exportModal").classList.add("hidden");
+    }
+
+    function toggleAllExportCols(checked) {
+      document.querySelectorAll(".export-col-cb").forEach(cb => cb.checked = checked);
+    }
+
+    function executeExport(format) {
+      const selectedCols = [...document.querySelectorAll(".export-col-cb:checked")].map(cb => cb.value);
+      if (selectedCols.length === 0) {
+        showAlert("Pilih minimal <b>1 kolom</b> untuk di-export.");
+        closeExportModal();
+        return;
+      }
+
+      const scope = document.querySelector('input[name="exportScope"]:checked').value;
+      const rowsToExport = scope === "page" ? getCurrentPageRows() : filteredData;
+
+      if (rowsToExport.length === 0) {
+        showAlert("Tidak ada baris data untuk di-export.");
+        closeExportModal();
+        return;
+      }
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const baseName = `${SHEET_NAME}_export_${dateStr}`;
+
+      try {
+        if (format === "csv") {
+          const csv = Papa.unparse(rowsToExport, { columns: selectedCols });
+          const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+          downloadBlob(blob, `${baseName}.csv`);
+        } else if (format === "xlsx") {
+          const cleanRows = rowsToExport.map(r => {
+            const obj = {};
+            selectedCols.forEach(c => obj[c] = r[c]);
+            return obj;
+          });
+          const ws = XLSX.utils.json_to_sheet(cleanRows);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, SHEET_NAME);
+          XLSX.writeFile(wb, `${baseName}.xlsx`);
+        } else if (format === "pdf") {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ orientation: selectedCols.length > 6 ? "landscape" : "portrait" });
+          doc.setFontSize(12);
+          doc.text(`Data ${SHEET_NAME} (${rowsToExport.length} baris)`, 14, 15);
+          const body = rowsToExport.slice(0, 1000).map(r => selectedCols.map(c => r[c] || "-"));
+          doc.autoTable({
+            head: [selectedCols],
+            body: body,
+            startY: 20,
+            styles: { fontSize: 7, cellPadding: 2 },
+            headStyles: { fillColor: [16, 185, 129] }
+          });
+          if (rowsToExport.length > 1000) {
+            showAlert("Export PDF dibatasi maksimal <b>1.000 baris</b> pertama agar browser tidak lambat.");
+          }
+          doc.save(`${baseName}.pdf`);
+        } else if (format === "png") {
+          const container = document.getElementById("exportImageContainer");
+          const maxImgRows = Math.min(rowsToExport.length, 100);
+          container.innerHTML = `
+            <div style="font-family: Inter, sans-serif; color: #0f172a;">
+              <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">Data ${SHEET_NAME}</h2>
+              <p style="font-size: 11px; color: #64748b; margin-bottom: 12px;">Menampilkan ${maxImgRows} dari ${rowsToExport.length} baris • ${dateStr}</p>
+              <table style="border-collapse: collapse; font-size: 10px; width: 100%;">
+                <thead>
+                  <tr style="background: #f1f5f9;">
+                    ${selectedCols.map(c => `<th style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; white-space: nowrap;">${c}</th>`).join("")}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsToExport.slice(0, maxImgRows).map(r => `
+                    <tr>
+                      ${selectedCols.map(c => `<td style="border: 1px solid #e2e8f0; padding: 5px 8px; white-space: nowrap;">${r[c] || "-"}</td>`).join("")}
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+          html2canvas(container, { scale: 2, backgroundColor: "#ffffff" }).then(canvas => {
+            canvas.toBlob(blob => {
+              downloadBlob(blob, `${baseName}.png`);
+              container.innerHTML = "";
+            });
+          });
+        }
+      } catch (err) {
+        showAlert("Terjadi kesalahan saat export: " + err.message);
+      }
+
+      closeExportModal();
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Inisialisasi
+    fetchGoogleSheet();
+  </script>
+</body>
+</html>

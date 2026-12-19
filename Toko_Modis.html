@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Viewer Data TOKO_MODIS</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- PapaParse untuk CSV & SheetJS untuk Excel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- jsPDF, AutoTable & html2canvas untuk Export PDF dan Gambar -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .table-container::-webkit-scrollbar { height: 8px; width: 8px; }
+    .table-container::-webkit-scrollbar-track { background: #f1f5f9; }
+    .table-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .table-container::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background-color: #e2e8f0; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-indigo-500 p-2 rounded-xl font-bold text-lg leading-none shadow-inner">TM</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">TOKO_MODIS Viewer</h1>
+          <p class="text-[11px] sm:text-xs text-slate-300" id="statusText">Menyiapkan data...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="fetchGoogleSheet()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm">
+          Muat Ulang Google Sheet
+        </button>
+        <button onclick="openExportModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm flex items-center gap-1.5">
+          <span>Export Data</span>
+          <span class="text-[10px] bg-emerald-700/60 px-1.5 py-0.5 rounded">CSV / XLSX / PDF / PNG</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 py-5 space-y-4">
+
+    <!-- Notice / Alert -->
+    <div id="alertBox" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm px-4 py-3 rounded-xl flex items-start justify-between gap-3 shadow-sm">
+      <div id="alertMessage"></div>
+      <button onclick="document.getElementById('alertBox').classList.add('hidden')" class="text-amber-600 hover:text-amber-900 font-bold text-lg leading-none">&times;</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">Total Baris</p>
+        <p class="text-2xl font-bold text-slate-900 mt-1" id="kpiRows">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">Toko Unik</p>
+        <p class="text-2xl font-bold text-indigo-600 mt-1" id="kpiStores">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">Paket Unik</p>
+        <p class="text-2xl font-bold text-emerald-600 mt-1" id="kpiPackages">0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">Total Jumlah Rak</p>
+        <p class="text-2xl font-bold text-amber-600 mt-1" id="kpiRacks">0</p>
+      </div>
+    </section>
+
+    <!-- Search & Filters -->
+    <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3">
+        <div class="sm:col-span-2 md:col-span-4">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Pencarian Cepat</label>
+          <input type="text" id="searchInput" oninput="debouncedFilter()" placeholder="Cari KD_TOKO, NAMA_TOKO, KD_PAKET, KET_PAKET..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">WILAYAH</label>
+          <select id="filterWilayah" onchange="applyFilters()" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua Wilayah</option>
+          </select>
+        </div>
+        <div class="md:col-span-1">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">AM</label>
+          <select id="filterAM" onchange="applyFilters()" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div class="md:col-span-1">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">AS</label>
+          <select id="filterAS" onchange="applyFilters()" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div class="md:col-span-1">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">SUB_KELAS</label>
+          <select id="filterSubKelas" onchange="applyFilters()" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">KD_PAKET</label>
+          <select id="filterKdPaket" onchange="applyFilters()" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">Semua Paket</option>
+          </select>
+        </div>
+        <div class="md:col-span-1 flex items-end">
+          <button onclick="resetFilters()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Top Controls -->
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div class="flex items-center gap-2">
+          <span>Tampilkan</span>
+          <select id="pageSize" onchange="changePageSize()" class="border border-slate-300 rounded px-2 py-1 bg-white">
+            <option value="50">50</option>
+            <option value="100" selected>100</option>
+            <option value="250">250</option>
+            <option value="500">500</option>
+          </select>
+          <span>baris per halaman</span>
+        </div>
+        <div id="pageInfo">Menampilkan 0 - 0 dari 0 baris</div>
+      </div>
+
+      <!-- Table Wrapper -->
+      <div class="table-container overflow-x-auto max-h-[60vh]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-300">
+            <tr id="tableHead"></tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Controls -->
+      <div class="px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+        <button onclick="prevPage()" id="btnPrev" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-100 disabled:opacity-40 transition">
+          &laquo; Sebelumnya
+        </button>
+        <div class="text-xs font-medium text-slate-600" id="pageNumber">Halaman 1 / 1</div>
+        <button onclick="nextPage()" id="btnNext" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-100 disabled:opacity-40 transition">
+          Berikutnya &raquo;
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Pengaturan Export -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Export Data TOKO_MODIS</h2>
+          <p class="text-xs text-slate-500">Pilih cakupan data, kolom yang ingin disertakan, dan format file.</p>
+        </div>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-5">
+        <!-- Cakupan Data -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">1. Cakupan Baris</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center gap-2 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="exportScope" value="filtered" checked class="text-indigo-600 focus:ring-indigo-500" />
+              <div>
+                <div class="font-semibold text-slate-800">Semua Hasil Filter</div>
+                <div class="text-[11px] text-slate-500" id="exportCountFiltered">0 baris</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-3 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="exportScope" value="page" class="text-indigo-600 focus:ring-indigo-500" />
+              <div>
+                <div class="font-semibold text-slate-800">Halaman Saat Ini Saja</div>
+                <div class="text-[11px] text-slate-500" id="exportCountPage">0 baris</div>
+              </div>
+            </label>
+          </div>
+          <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+            Catatan: Untuk <b>Gambar (PNG)</b> dan <b>PDF</b>, jika jumlah baris sangat banyak, disarankan memilih <b>Halaman Saat Ini Saja</b> agar file tetap ringan dan mudah dibaca.
+          </p>
+        </div>
+
+        <!-- Pilih Kolom -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">2. Pilih Bagian / Kolom</label>
+            <div class="flex gap-2 text-[11px]">
+              <button type="button" onclick="toggleAllExportCols(true)" class="text-indigo-600 hover:underline font-semibold">Pilih Semua</button>
+              <span class="text-slate-300">|</span>
+              <button type="button" onclick="toggleAllExportCols(false)" class="text-slate-500 hover:underline font-semibold">Kosongkan</button>
+            </div>
+          </div>
+          <div id="exportColCheckboxes" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Modal Footer / Format Buttons -->
+      <div class="px-5 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+        <button onclick="closeExportModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-lg transition">
+          Batal
+        </button>
+        <button onclick="executeExport('csv')" class="px-4 py-2 text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white rounded-lg transition shadow-sm">
+          Export CSV
+        </button>
+        <button onclick="executeExport('xlsx')" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition shadow-sm">
+          Export Excel (.xlsx)
+        </button>
+        <button onclick="executeExport('pdf')" class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition shadow-sm">
+          Export PDF
+        </button>
+        <button onclick="executeExport('png')" class="px-4 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition shadow-sm">
+          Export Gambar (PNG)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container Tersembunyi untuk Render Gambar PNG -->
+  <div id="pngRenderArea" class="fixed -left-[9999px] top-0 bg-white p-6 text-slate-800"></div>
+
+  <script>
+    const SHEET_ID = "1dm9OXKBEIszhW_9ek7ZNvRBkD_0K12OBcTLwP4JQeks";
+    const SHEET_NAME = "TOKO_MODIS";
+    const GVIZ_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
+
+    const COLUMNS = [
+      "KD_TOKO", "NAMA_TOKO", "WILAYAH", "AS", "AM", "SUB_KELAS",
+      "CLASS_SEGMENT", "KD_PAKET", "KET_PAKET", "JUMLAH_RAK",
+      "POSISI_RAK_SINGLE", "POSISI_RAK_DOUBLE", "POSISI_RAK_GONDOLA",
+      "TIPE_RAK", "KD_MODIS"
+    ];
+
+    const SAMPLE_DATA = [
+      { KD_TOKO: "TSGK", NAMA_TOKO: "TOKO XPRESS GRESIK", WILAYAH: "", AS: "", AM: "", SUB_KELAS: "", CLASS_SEGMENT: "9", KD_PAKET: "BLMODG305", KET_PAKET: "MATRIX ISTORE BELANJA LENGKAP", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "", KD_MODIS: "BLMODG305" },
+      { KD_TOKO: "TBLG", NAMA_TOKO: "TOKO XTRA GRESIK", WILAYAH: "", AS: "", AM: "", SUB_KELAS: "", CLASS_SEGMENT: "9", KD_PAKET: "BLMODG305", KET_PAKET: "MATRIX ISTORE BELANJA LENGKAP", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "", KD_MODIS: "BLMODG305" },
+      { KD_TOKO: "F8UL", NAMA_TOKO: "GRAHA RONGGOLAWE", WILAYAH: "TUBAN", AS: "ABD", AM: "IYS", SUB_KELAS: "SDN", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" },
+      { KD_TOKO: "T1BK", NAMA_TOKO: "PERAK TIMUR 80", WILAYAH: "SURABAYA", AS: "HRI", AM: "PWO", SUB_KELAS: "SDN", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" },
+      { KD_TOKO: "FKT4", NAMA_TOKO: "RAYA MANTUP", WILAYAH: "LAMONGAN", AS: "TWP", AM: "WDD", SUB_KELAS: "SDS", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" },
+      { KD_TOKO: "T0HQ", NAMA_TOKO: "SALE REMBANG", WILAYAH: "REMBANG", AS: "WPO", AM: "NYN", SUB_KELAS: "SDN", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" },
+      { KD_TOKO: "TET8", NAMA_TOKO: "MOJOWUKU", WILAYAH: "GRESIK", AS: "ASH", AM: "ALO", SUB_KELAS: "SDS", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" },
+      { KD_TOKO: "TGTO", NAMA_TOKO: "PONGANGAN 2", WILAYAH: "GRESIK", AS: "IFF", AM: "RSA", SUB_KELAS: "SDS", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" },
+      { KD_TOKO: "FR44", NAMA_TOKO: "KALIANGET", WILAYAH: "SUMENEP", AS: "SYL", AM: "AZR", SUB_KELAS: "SDS", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" },
+      { KD_TOKO: "T5W6", NAMA_TOKO: "POINT STASIUN LAMONGAN", WILAYAH: "LAMONGAN", AS: "JYS", AM: "WDD", SUB_KELAS: "MCK", CLASS_SEGMENT: "1", KD_PAKET: "MDLVIR", KET_PAKET: "MODUL VIRTUAL", JUMLAH_RAK: "0", POSISI_RAK_SINGLE: "0", POSISI_RAK_DOUBLE: "0", POSISI_RAK_GONDOLA: "0", TIPE_RAK: "N", KD_MODIS: "MKTN" }
+    ];
+
+    let rawData = [];
+    let filteredData = [];
+    let currentPage = 1;
+    let pageSize = 100;
+    let sortCol = null;
+    let sortAsc = true;
+    let filterTimeout = null;
+
+    function renderHeader() {
+      const tr = document.getElementById("tableHead");
+      tr.innerHTML = COLUMNS.map(col => `
+        <th class="sortable px-3 py-2.5 whitespace-nowrap font-semibold" onclick="sortBy('${col}')">
+          ${col} ${sortCol === col ? (sortAsc ? "▲" : "▼") : ""}
+        </th>
+      `).join("");
+    }
+
+    function setStatus(msg) {
+      document.getElementById("statusText").textContent = msg;
+    }
+
+    function showAlert(msg) {
+      document.getElementById("alertMessage").innerHTML = msg;
+      document.getElementById("alertBox").classList.remove("hidden");
+    }
+
+    function fetchGoogleSheet() {
+      setStatus("Mengambil data dari Google Sheets...");
+      Papa.parse(GVIZ_CSV_URL, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          if (results.data && results.data.length > 0 && results.data[0].KD_TOKO !== undefined) {
+            loadData(results.data, "Google Sheets (Live)");
+          } else {
+            fallbackToSample("Tidak dapat membaca header TOKO_MODIS. Pastikan spreadsheet disetel ke <b>Anyone with the link can view</b>.");
+          }
+        },
+        error: function() {
+          fallbackToSample("Akses langsung ke Google Sheets diblokir (CORS atau sheet bersifat privat). Saat ini menampilkan <b>data contoh</b>.");
+        }
+      });
+    }
+
+    function fallbackToSample(reason) {
+      showAlert(reason);
+      loadData(SAMPLE_DATA, "Data Contoh (Preview)");
+    }
+
+    function loadData(rows, sourceLabel) {
+      rawData = rows.map(r => {
+        const clean = {};
+        COLUMNS.forEach(c => clean[c] = String(r[c] ?? "").trim());
+        return clean;
+      });
+      populateDropdowns();
+      applyFilters();
+      setStatus(`Sumber: ${sourceLabel} • ${rawData.length.toLocaleString("id-ID")} baris dimuat`);
+    }
+
+    function populateDropdowns() {
+      const map = [
+        { id: "filterWilayah", col: "WILAYAH", label: "Semua Wilayah" },
+        { id: "filterAM", col: "AM", label: "Semua" },
+        { id: "filterAS", col: "AS", label: "Semua" },
+        { id: "filterSubKelas", col: "SUB_KELAS", label: "Semua" },
+        { id: "filterKdPaket", col: "KD_PAKET", label: "Semua Paket" }
+      ];
+      map.forEach(item => {
+        const unique = [...new Set(rawData.map(r => r[item.col]).filter(Boolean))].sort();
+        const select = document.getElementById(item.id);
+        select.innerHTML = `<option value="">${item.label}</option>` +
+          unique.map(v => `<option value="${v}">${v}</option>`).join("");
+      });
+    }
+
+    function debouncedFilter() {
+      clearTimeout(filterTimeout);
+      filterTimeout = setTimeout(applyFilters, 200);
+    }
+
+    function applyFilters() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const fWil = document.getElementById("filterWilayah").value;
+      const fAM = document.getElementById("filterAM").value;
+      const fAS = document.getElementById("filterAS").value;
+      const fSub = document.getElementById("filterSubKelas").value;
+      const fPaket = document.getElementById("filterKdPaket").value;
+
+      filteredData = rawData.filter(r => {
+        if (fWil && r.WILAYAH !== fWil) return false;
+        if (fAM && r.AM !== fAM) return false;
+        if (fAS && r.AS !== fAS) return false;
+        if (fSub && r.SUB_KELAS !== fSub) return false;
+        if (fPaket && r.KD_PAKET !== fPaket) return false;
+        if (q) {
+          return (
+            r.KD_TOKO.toLowerCase().includes(q) ||
+            r.NAMA_TOKO.toLowerCase().includes(q) ||
+            r.KD_PAKET.toLowerCase().includes(q) ||
+            r.KET_PAKET.toLowerCase().includes(q) ||
+            r.KD_MODIS.toLowerCase().includes(q) ||
+            r.WILAYAH.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      });
+
+      currentPage = 1;
+      updateKPI();
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById("searchInput").value = "";
+      ["filterWilayah", "filterAM", "filterAS", "filterSubKelas", "filterKdPaket"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      sortCol = null;
+      renderHeader();
+      applyFilters();
+    }
+
+    function updateKPI() {
+      const stores = new Set();
+      const pkgs = new Set();
+      let totalRacks = 0;
+
+      for (let i = 0; i < filteredData.length; i++) {
+        const r = filteredData[i];
+        if (r.KD_TOKO) stores.add(r.KD_TOKO);
+        if (r.KD_PAKET) pkgs.add(r.KD_PAKET);
+        totalRacks += Number(r.JUMLAH_RAK) || 0;
+      }
+
+      document.getElementById("kpiRows").textContent = filteredData.length.toLocaleString("id-ID");
+      document.getElementById("kpiStores").textContent = stores.size.toLocaleString("id-ID");
+      document.getElementById("kpiPackages").textContent = pkgs.size.toLocaleString("id-ID");
+      document.getElementById("kpiRacks").textContent = totalRacks.toLocaleString("id-ID");
+    }
+
+    function sortBy(col) {
+      if (sortCol === col) {
+        sortAsc = !sortAsc;
+      } else {
+        sortCol = col;
+        sortAsc = true;
+      }
+      filteredData.sort((a, b) => {
+        const va = a[col];
+        const vb = b[col];
+        const na = Number(va), nb = Number(vb);
+        if (!isNaN(na) && !isNaN(nb) && va !== "" && vb !== "") {
+          return sortAsc ? na - nb : nb - na;
+        }
+        return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+      });
+      renderHeader();
+      renderTable();
+    }
+
+    function renderTable() {
+      const total = filteredData.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, total);
+      const pageRows = filteredData.slice(start, end);
+
+      const tbody = document.getElementById("tableBody");
+      if (pageRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${COLUMNS.length}" class="text-center py-8 text-slate-400">Tidak ada data yang sesuai dengan filter.</td></tr>`;
+      } else {
+        tbody.innerHTML = pageRows.map(r => `
+          <tr class="hover:bg-indigo-50/50 transition">
+            ${COLUMNS.map(c => `<td class="px-3 py-2 whitespace-nowrap text-slate-700">${r[c] || "-"}</td>`).join("")}
+          </tr>
+        `).join("");
+      }
+
+      document.getElementById("pageInfo").textContent = total === 0
+        ? "Menampilkan 0 - 0 dari 0 baris"
+        : `Menampilkan ${(start + 1).toLocaleString("id-ID")} - ${end.toLocaleString("id-ID")} dari ${total.toLocaleString("id-ID")} baris`;
+      document.getElementById("pageNumber").textContent = `Halaman ${currentPage} / ${totalPages}`;
+      document.getElementById("btnPrev").disabled = currentPage <= 1;
+      document.getElementById("btnNext").disabled = currentPage >= totalPages;
+    }
+
+    function changePageSize() {
+      pageSize = Number(document.getElementById("pageSize").value);
+      currentPage = 1;
+      renderTable();
+    }
+
+    function prevPage() {
+      if (currentPage > 1) { currentPage--; renderTable(); }
+    }
+
+    function nextPage() {
+      const totalPages = Math.ceil(filteredData.length / pageSize);
+      if (currentPage < totalPages) { currentPage++; renderTable(); }
+    }
+
+    // --- Logika Modal & Filter Export ---
+    function openExportModal() {
+      const totalFiltered = filteredData.length;
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, totalFiltered);
+      const currentPageCount = Math.max(0, end - start);
+
+      document.getElementById("exportCountFiltered").textContent = `${totalFiltered.toLocaleString("id-ID")} baris`;
+      document.getElementById("exportCountPage").textContent = `${currentPageCount.toLocaleString("id-ID")} baris`;
+
+      const container = document.getElementById("exportColCheckboxes");
+      if (container.children.length === 0) {
+        container.innerHTML = COLUMNS.map(col => `
+          <label class="flex items-center gap-2 px-3 py-2 border border-slate-200 rounded-lg cursor-pointer hover:bg-indigo-50/50 text-xs">
+            <input type="checkbox" value="${col}" checked class="export-col-cb rounded text-indigo-600 focus:ring-indigo-500" />
+            <span class="truncate font-medium text-slate-700" title="${col}">${col}</span>
+          </label>
+        `).join("");
+      }
+
+      document.getElementById("exportModal").classList.remove("hidden");
+    }
+
+    function closeExportModal() {
+      document.getElementById("exportModal").classList.add("hidden");
+    }
+
+    function toggleAllExportCols(checked) {
+      document.querySelectorAll(".export-col-cb").forEach(cb => cb.checked = checked);
+    }
+
+    function getSelectedExportConfig() {
+      const cols = Array.from(document.querySelectorAll(".export-col-cb:checked")).map(cb => cb.value);
+      const scope = document.querySelector('input[name="exportScope"]:checked').value;
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, filteredData.length);
+      const rows = scope === "page" ? filteredData.slice(start, end) : filteredData;
+      return { cols, rows, scope };
+    }
+
+    function executeExport(format) {
+      const { cols, rows } = getSelectedExportConfig();
+      if (rows.length === 0) {
+        showAlert("Tidak ada baris data yang dapat di-export.");
+        closeExportModal();
+        return;
+      }
+      if (cols.length === 0) {
+        showAlert("Pilih minimal satu kolom pada menu Export.");
+        return;
+      }
+
+      const fileDate = new Date().toISOString().slice(0, 10);
+      const fileBase = `TOKO_MODIS_${fileDate}`;
+      const projectedRows = rows.map(r => {
+        const obj = {};
+        cols.forEach(c => obj[c] = r[c] ?? "");
+        return obj;
+      });
+
+      if (format === "csv") {
+        const csv = Papa.unparse(projectedRows, { columns: cols });
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${fileBase}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        closeExportModal();
+      } else if (format === "xlsx") {
+        const ws = XLSX.utils.json_to_sheet(projectedRows, { header: cols });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "TOKO_MODIS");
+        XLSX.writeFile(wb, `${fileBase}.xlsx`);
+        closeExportModal();
+      } else if (format === "pdf") {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: cols.length > 6 ? "landscape" : "portrait", unit: "pt", format: "a4" });
+        doc.setFontSize(12);
+        doc.text(`Laporan Data TOKO_MODIS (${fileDate})`, 40, 32);
+        doc.setFontSize(8);
+        doc.setTextColor(100);
+        doc.text(`Jumlah baris: ${rows.length.toLocaleString("id-ID")} | Kolom: ${cols.length}`, 40, 46);
+
+        doc.autoTable({
+          head: [cols],
+          body: rows.map(r => cols.map(c => r[c] || "-")),
+          startY: 56,
+          styles: { fontSize: 7, cellPadding: 4 },
+          headStyles: { fillColor: [30, 41, 59], textColor: 255 }
+        });
+        doc.save(`${fileBase}.pdf`);
+        closeExportModal();
+      } else if (format === "png") {
+        const renderArea = document.getElementById("pngRenderArea");
+        const maxRows = Math.min(rows.length, 200);
+        const sliceRows = rows.slice(0, maxRows);
+
+        renderArea.innerHTML = `
+          <div style="font-family: Inter, sans-serif; background: #ffffff; padding: 16px;">
+            <div style="margin-bottom: 12px;">
+              <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a;">TOKO_MODIS Export (${fileDate})</h3>
+              <p style="margin: 2px 0 0; font-size: 11px; color: #64748b;">Menampilkan ${sliceRows.length} baris${rows.length > maxRows ? ` (dibatasi 200 baris pertama untuk PNG)` : ""}</p>
+            </div>
+            <table style="border-collapse: collapse; width: 100%; font-size: 11px;">
+              <thead>
+                <tr style="background: #1e293b; color: #ffffff;">
+                  ${cols.map(c => `<th style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; white-space: nowrap;">${c}</th>`).join("")}
+                </tr>
+              </thead>
+              <tbody>
+                ${sliceRows.map((r, i) => `
+                  <tr style="background: ${i % 2 === 0 ? "#ffffff" : "#f8fafc"};">
+                    ${cols.map(c => `<td style="border: 1px solid #e2e8f0; padding: 5px 8px; white-space: nowrap;">${r[c] || "-"}</td>`).join("")}
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        html2canvas(renderArea, { scale: 2, backgroundColor: "#ffffff" }).then(canvas => {
+          const link = document.createElement("a");
+          link.download = `${fileBase}.png`;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+          renderArea.innerHTML = "";
+          closeExportModal();
+        }).catch(() => {
+          showAlert("Gagal membuat gambar PNG. Coba kurangi jumlah baris atau kolom.");
+          closeExportModal();
+        });
+      }
+    }
+
+    renderHeader();
+    fetchGoogleSheet();
+  </script>
+</body>
+</html>
