@@ -315,6 +315,12 @@
             </svg>
             <span>Download CSV (|)</span>
           </button>
+          <button id="btnUpdateGsheet" type="button" disabled class="hidden px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Update Spreadsheet</span>
+          </button>
         </div>
       </div>
 
@@ -387,6 +393,9 @@
     let dailyWorkbook = null;
     let dailySelectedSheetName = '';
     let dailyFileName = '';
+    let dailySourceType = 'upload'; // 'upload' | 'gsheet'
+    let dailyGsheetId = '';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxgXfUMaz9GFPQKKWb0Va4bFBxzKwOzIV5UxM7TpptCnCiyykwBJOT34G_TzCYjHGrGOQ/exec';
     let processedSheetData = null;
 
     // =========================================================================
@@ -671,6 +680,7 @@
 
       const idMatch = rawUrl.match(/\/d\/([a-zA-Z0-9-_]+)/);
       const targetId = idMatch ? idMatch[1] : rawUrl;
+      dailyGsheetId = targetId;
       const gidMatch = rawUrl.match(/gid=(\d+)/);
       const targetGid = gidMatch ? gidMatch[1] : '';
 
@@ -689,6 +699,7 @@
             const arrayBuf = await resp.arrayBuffer();
             dailyWorkbook = XLSX.read(new Uint8Array(arrayBuf), { type: 'array', cellDates: true });
             dailyFileName = `GSheet_${targetId.slice(0, 8)}`;
+            dailySourceType = 'gsheet';
 
             populateDailySheetDropdown(dailyWorkbook.SheetNames, true);
             badge.textContent = 'Google Sheets Terbaca';
@@ -720,6 +731,7 @@
 
         dailyWorkbook = wb;
         dailyFileName = `GSheet_${sheetLabel}`;
+        dailySourceType = 'gsheet';
         populateDailySheetDropdown([sheetLabel], true);
 
         badge.textContent = 'Google Sheets Terbaca';
@@ -782,14 +794,10 @@
         const chkEl = document.getElementById(cfg.chk);
         const selEl = document.getElementById(cfg.sel);
         if (chkEl.checked) {
-          let headerName = cfg.defaultHeader;
-          if (cfg.key === 'WILAYAH') {
-            headerName = (selEl.value === 'WILAYAH_9') ? 'WILAYAH-9' : 'WILAYAH-13';
-          }
           selected.push({
             key: cfg.key,
             field: selEl.value,
-            header: headerName
+            header: cfg.defaultHeader
           });
         }
       });
@@ -913,6 +921,7 @@
     function handleDailyFile(file) {
       hideToast();
       dailyFileName = file.name.replace(/\.[^/.]+$/, '');
+      dailySourceType = 'upload';
       const reader = new FileReader();
       reader.onload = function(e) {
         try {
@@ -1188,6 +1197,16 @@
 
       document.getElementById('btnDownloadXlsx').disabled = false;
       document.getElementById('btnDownloadCsv').disabled = false;
+      const btnUpdateGsheet = document.getElementById('btnUpdateGsheet');
+      if (btnUpdateGsheet) {
+        if (dailySourceType === 'gsheet') {
+          btnUpdateGsheet.classList.remove('hidden');
+          btnUpdateGsheet.disabled = false;
+        } else {
+          btnUpdateGsheet.classList.add('hidden');
+          btnUpdateGsheet.disabled = true;
+        }
+      }
 
       const thead = document.querySelector('#previewTable thead');
       const tbody = document.querySelector('#previewTable tbody');
@@ -1315,7 +1334,7 @@
 
         const wbBase64 = XLSX.write(newWb, { bookType: 'xlsx', type: 'base64' });
         const dataUri = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbBase64;
-        triggerSafeDownload(dataUri, `${dailyFileName}_WITH_MASTER.xlsx`);
+        triggerSafeDownload(dataUri, `${dailyFileName}_${sheetName}_WITH_MASTER.xlsx`);
       } catch (err) {
         showToast('Gagal membuat file Excel: ' + err.message, 'error');
       }
@@ -1324,7 +1343,7 @@
     document.getElementById('btnDownloadCsv').addEventListener('click', () => {
       if (!processedSheetData) return;
       try {
-        const { aoa, headerRowIdx, dataStartIdx } = processedSheetData;
+        const { sheetName, aoa, headerRowIdx, dataStartIdx } = processedSheetData;
         const lines = [];
 
         const targetRows = [aoa[headerRowIdx], ...aoa.slice(dataStartIdx)];
@@ -1338,9 +1357,67 @@
 
         const csvContent = '\uFEFF' + lines.join('\n');
         const dataUri = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent);
-        triggerSafeDownload(dataUri, `${dailyFileName}_WITH_MASTER.csv`);
+        triggerSafeDownload(dataUri, `${dailyFileName}_${sheetName}_WITH_MASTER.csv`);
       } catch (err) {
         showToast('Gagal membuat file CSV: ' + err.message, 'error');
+      }
+    });
+
+    document.getElementById('btnUpdateGsheet').addEventListener('click', async () => {
+      if (!processedSheetData) return;
+      const { aoa, sheetName } = processedSheetData;
+      const btn = document.getElementById('btnUpdateGsheet');
+
+      if (!dailyGsheetId) {
+        showToast('ID Google Spreadsheet tujuan tidak ditemukan. Muat ulang link Google Sheets terlebih dahulu.', 'warn');
+        return;
+      }
+
+      const safeRows = aoa.map(row =>
+        row.map(v => (v instanceof Date ? v.toISOString().split('T')[0] : (v ?? '')))
+      );
+
+      btn.disabled = true;
+      btn.querySelector('span').textContent = 'Mengupdate...';
+
+      try {
+        const resp = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateSheetData',
+            payload: {
+              spreadsheetId: dailyGsheetId,
+              sheetName: sheetName,
+              rows: safeRows
+            }
+          })
+        });
+
+        const res = await resp.json();
+        if (res && res.success) {
+          showToast(`Sheet <strong>${res.sheetName || sheetName}</strong> berhasil diperbarui langsung di Google Sheets (${res.totalRows} baris)!`, 'success');
+        } else {
+          throw new Error((res && res.error) ? res.error : 'Action updateSheetData belum ditambahkan di Code.gs');
+        }
+      } catch (err) {
+        // Fallback: salin ke clipboard jika Apps Script belum diperbarui / gagal diakses
+        const tsvContent = safeRows.map(row =>
+          row.map(v => String(v).replace(/[\t\r\n]+/g, ' ').trim()).join('\t')
+        ).join('\n');
+        const textarea = document.createElement('textarea');
+        textarea.value = tsvContent;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+
+        showToast(`Gagal update otomatis (${err.message}). Sebagai cadangan, data sheet <strong>${sheetName}</strong> sudah disalin ke Clipboard — tekan <strong>Ctrl+V</strong> di sel <strong>A1</strong> Google Sheets Anda.`, 'warn');
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = 'Update Spreadsheet';
       }
     });
 
