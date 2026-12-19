@@ -375,9 +375,9 @@
     const SHEET_ID = '1ptGfcVPe3d_4m3SZ8bUvVFYOoLFyiZ1s2OjDzpIenmM';
     const SHEET_GID = '2062428776';
     const TQ_QUERY = encodeURIComponent('select A,B,C,D,E,F,G,H,M,N,O,P');
-    const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SHEET_GID}&tq=${TQ_QUERY}`;
+    const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${SHEET_GID}&tq=${TQ_QUERY}`;
     const EXPORT_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
-    const CACHE_KEY = 'g305_master_sheet1_cache_v8';
+    const CACHE_KEY = 'g305_master_sheet1_cache_v9';
 
     let masterMap = {};
     let masterCount = 0;
@@ -486,6 +486,18 @@
       return false;
     }
 
+    function findMasterHeaderRow(aoa) {
+      const validHeaders = ['TOKO', 'KDTK', 'KODE TOKO', 'KODE_TOKO', 'SHOP', 'TOK_CODE'];
+      for (let r = 0; r < Math.min(15, aoa.length); r++) {
+        const rawCell = (aoa[r] && aoa[r] !== undefined) ? String(aoa[r]) : '';
+        const colA = rawCell.replace(/^\uFEFF/, '').trim().toUpperCase();
+        if (validHeaders.includes(colA)) {
+          return r;
+        }
+      }
+      return -1;
+    }
+
     async function loadMasterFromGoogleSheets(isManualRefresh = false) {
       const badge = document.getElementById('masterBadge');
       const errBox = document.getElementById('masterErrorBox');
@@ -497,29 +509,34 @@
       }
       errBox.classList.add('hidden');
 
-      let csvText = null;
+      let parsedAoa = null;
       let usedFastQuery = false;
 
+      // 1. Coba Fast GVIZ Query (dengan headers=0 agar baris 1 & 2 tidak digabung)
       try {
         const resp = await fetch(`${GVIZ_URL}&t=${Date.now()}`);
         if (resp.ok) {
           const text = await resp.text();
           if (text && !text.trim().startsWith('<!DOCTYPE html')) {
-            csvText = text;
-            usedFastQuery = true;
+            const aoa = parseCsvFast(text);
+            if (findMasterHeaderRow(aoa) !== -1) {
+              parsedAoa = aoa;
+              usedFastQuery = true;
+            }
           }
         }
       } catch (err) {
         console.warn('Fast GVIZ fetch gagal, beralih ke fallback export:', err);
       }
 
-      if (!csvText) {
+      // 2. Fallback ke Export CSV langsung jika GVIZ gagal atau header tidak ketemu
+      if (!parsedAoa) {
         try {
           const resp = await fetch(`${EXPORT_CSV_URL}&t=${Date.now()}`);
           if (resp.ok) {
             const text = await resp.text();
             if (text && !text.trim().startsWith('<!DOCTYPE html')) {
-              csvText = text;
+              parsedAoa = parseCsvFast(text);
               usedFastQuery = false;
             }
           }
@@ -528,7 +545,7 @@
         }
       }
 
-      if (!csvText) {
+      if (!parsedAoa) {
         if (masterCount > 0) {
           badge.textContent = `Master Cache (${masterCount.toLocaleString('en-US')} Toko)`;
           badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
@@ -546,21 +563,12 @@
         return;
       }
 
-      parseMasterCsv(csvText, usedFastQuery, isManualRefresh);
+      parseMasterAoa(parsedAoa, usedFastQuery, isManualRefresh);
     }
 
-    function parseMasterCsv(csvText, usedFastQuery, isManualRefresh) {
+    function parseMasterAoa(aoa, usedFastQuery, isManualRefresh) {
       try {
-        const aoa = parseCsvFast(csvText);
-
-        let headerIdx = -1;
-        for (let r = 0; r < Math.min(10, aoa.length); r++) {
-          const colA = String(aoa[r] || '').trim().toUpperCase();
-          if (colA === 'TOKO' || colA === 'KDTK') {
-            headerIdx = r;
-            break;
-          }
-        }
+        const headerIdx = findMasterHeaderRow(aoa);
 
         if (headerIdx === -1) {
           showToast('Struktur <strong>Sheet1</strong> pada Google Sheets tidak sesuai (kolom TOKO tidak ditemukan di Kolom A).', 'error');
@@ -583,17 +591,18 @@
 
         for (let r = headerIdx + 1; r < aoa.length; r++) {
           const row = aoa[r];
+          if (!row) continue;
           const kode = String(row || '').trim().toUpperCase();
           if (!kode) continue;
 
           newMap[kode] = {
             NAMA: clean(row[1]),
-            AS_NIK_NAMA: clean(row[4]),
-            AS_NAMA_LENGKAP: clean(row[5]),
-            AS_INISIAL: clean(row[6]),
-            AM_NIK_NAMA: clean(row[7]),
-            AM_NAMA_LENGKAP: clean(row[8]),
-            AM_INISIAL: clean(row[3]),
+            AS_NIK_NAMA: clean(row[2]),
+            AS_NAMA_LENGKAP: clean(row[3]),
+            AS_INISIAL: clean(row[4]),
+            AM_NIK_NAMA: clean(row[5]),
+            AM_NAMA_LENGKAP: clean(row[6]),
+            AM_INISIAL: clean(row[7]),
             WILAYAH_13: clean(row[idxWil13]),
             WILAYAH_9: clean(row[idxWil9]),
             KECAMATAN: clean(row[idxKecamatan]),
