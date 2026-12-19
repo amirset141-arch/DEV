@@ -33,6 +33,7 @@
     }
   </script>
   <style>
+    /* Custom scrollbar untuk tampilan tabel preview */
     .custom-scrollbar::-webkit-scrollbar {
       width: 8px;
       height: 8px;
@@ -54,7 +55,7 @@
 
   <div class="max-w-6xl mx-auto space-y-4">
 
-    <!-- NOTIFICATION BANNER -->
+    <!-- NOTIFICATION BANNER (Pengganti alert() untuk pesan sistem) -->
     <div id="toastBanner" class="hidden rounded-xl p-3.5 text-sm font-medium shadow-sm border transition-all duration-200 flex items-start justify-between gap-3">
       <div id="toastMessage" class="flex items-center gap-2"></div>
       <button type="button" onclick="hideToast()" class="text-current opacity-70 hover:opacity-100 font-bold px-1">&times;</button>
@@ -65,7 +66,7 @@
       <div>
         <h1 class="text-lg sm:text-xl font-bold text-brand-500 tracking-tight">Auto-Merge Master Toko (Live Google Sheets)</h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Terhubung otomatis ke Master Toko (<code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">Sheet1</code>). Upload file Excel/CSV atau masukkan link Google Sheets.
+          Terhubung otomatis ke Master Toko (<code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">Sheet1</code>). Cukup upload 1 file laporan harian saja.
         </p>
       </div>
       <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 self-start sm:self-auto">
@@ -81,27 +82,27 @@
     <!-- ERROR / INFO MASTER ALERT -->
     <div id="masterErrorBox" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed"></div>
 
-    <!-- STEP 1: SUMBER DATA (UPLOAD FILE ATAU INPUT LINK SPREADSHEET) -->
+    <!-- STEP 1: SUMBER DATA LAPORAN (UPLOAD FILE ATAU GOOGLE SHEETS LAIN + PILIH SHEET) -->
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 class="text-sm sm:text-base font-bold text-slate-800">1. Sumber Data Laporan / Data Toko</h2>
+        <h2 class="text-sm sm:text-base font-bold text-slate-800">1. Data Laporan / Toko yang Akan Diedit</h2>
         <span id="dailyBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-          Menunggu Sumber
+          Menunggu Data
         </span>
       </div>
 
-      <!-- TAB SWITCHER: UPLOAD FILE VS LINK SPREADSHEET -->
-      <div class="inline-flex rounded-lg bg-slate-100 p-1 mb-3 border border-slate-200">
-        <button id="tabUpload" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-brand-500 shadow-sm transition">
-          Upload File (.xlsx / .xls / .csv)
+      <!-- TAB MODE INPUT -->
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <button id="tabDailyUpload" type="button" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border-2 border-brand-500 bg-brand-50 text-brand-700 transition">
+          Upload File (.xlsx / .csv)
         </button>
-        <button id="tabLink" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-800 transition">
-          Input Link Google Sheets
+        <button id="tabDailyGsheet" type="button" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition">
+          Google Sheets Lain
         </button>
       </div>
 
       <!-- PANEL UPLOAD FILE -->
-      <div id="panelUpload">
+      <div id="panelDailyUpload">
         <div id="dzDaily" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/50 rounded-xl p-5 sm:p-6 text-center cursor-pointer transition">
           <input type="file" id="fileDaily" accept=".xlsx,.xls,.csv" class="hidden" />
           <div class="mx-auto w-10 h-10 mb-2 rounded-full bg-brand-100 text-brand-500 flex items-center justify-center">
@@ -114,48 +115,50 @@
             Mendukung header bertingkat maupun tabel biasa dengan kolom <span class="font-semibold">KDTK</span> / <span class="font-semibold">TOKO</span> / <span class="font-semibold">SHOP</span> / <span class="font-semibold">TOK_CODE</span> / <span class="font-semibold">KODE_TOKO</span>
           </p>
         </div>
+
+        <!-- DROPDOWN PILIH SHEET (EXCEL) -->
+        <div id="excelSheetSelectorBox" class="hidden mt-3 flex flex-col sm:flex-row sm:items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg p-3">
+          <label for="dailySheetSelect" class="text-xs sm:text-sm font-bold text-blue-900 whitespace-nowrap">Pilih Sheet yang Dieksekusi:</label>
+          <select id="dailySheetSelect" class="w-full sm:w-72 px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-blue-300 bg-white text-slate-800 font-medium"></select>
+        </div>
       </div>
 
-      <!-- PANEL INPUT LINK GOOGLE SHEETS -->
-      <div id="panelLink" class="hidden border border-slate-200 bg-slate-50 rounded-xl p-4 sm:p-5">
-        <label for="sheetUrlInput" class="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
-          Masukkan Link Google Sheets
-        </label>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input
-            type="url"
-            id="sheetUrlInput"
-            placeholder="https://docs.google.com/spreadsheets/d/1abc.../edit"
-            class="flex-1 px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
-          />
-          <button
-            id="btnLoadSheetUrl"
-            type="button"
-            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 disabled:bg-slate-300 disabled:cursor-not-allowed transition whitespace-nowrap"
-          >
-            Muat Spreadsheet
-          </button>
+      <!-- PANEL GOOGLE SHEETS LAIN -->
+      <div id="panelDailyGsheet" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-9">
+            <label for="dailyGsheetUrl" class="block text-xs font-semibold text-slate-600 mb-1">Link atau ID Google Spreadsheet (File yang Akan Diedit)</label>
+            <input
+              type="text"
+              id="dailyGsheetUrl"
+              placeholder="Tempel link Google Sheets..."
+              class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:border-brand-500 focus:outline-none transition"
+            />
+          </div>
+          <div class="md:col-span-3">
+            <button
+              id="btnLoadDailyGsheet"
+              type="button"
+              class="w-full px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-brand-500 hover:bg-brand-600 text-white shadow-sm transition"
+            >
+              Muat &amp; Deteksi Sheet
+            </button>
+          </div>
         </div>
-        <p class="text-[11px] sm:text-xs text-slate-500 mt-2">
-          Pastikan akses berbagi Google Sheets sudah diset ke <strong>"Anyone with the link (Siapa saja yang memiliki link) &rarr; Viewer (Pelihat)"</strong>. Mendukung kolom <span class="font-semibold">KDTK</span> / <span class="font-semibold">TOKO</span> / <span class="font-semibold">SHOP</span> / <span class="font-semibold">TOK_CODE</span> / <span class="font-semibold">KODE_TOKO</span>.
+        <p class="text-[11px] text-slate-500">
+          Pastikan akses Share Google Sheets tersebut diset ke <strong>"Anyone with the link &rarr; Viewer"</strong>. Semua sheet di dalamnya akan otomatis terdeteksi ke dropdown di bawah.
         </p>
+
+        <!-- DROPDOWN PILIH SHEET (GOOGLE SHEETS) -->
+        <div id="gsheetSheetSelectorBox" class="hidden mt-2 flex flex-col sm:flex-row sm:items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg p-3">
+          <label for="gsheetSheetSelect" class="text-xs sm:text-sm font-bold text-blue-900 whitespace-nowrap">Pilih Sheet yang Dieksekusi:</label>
+          <select id="gsheetSheetSelect" class="w-full sm:w-72 px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-blue-300 bg-white text-slate-800 font-medium"></select>
+        </div>
       </div>
 
-      <!-- INFO SUMBER AKTIF & PILIHAN SHEET -->
-      <div id="dailyInfo" class="hidden mt-3 bg-slate-100 rounded-lg px-3.5 py-2.5 text-xs sm:text-sm space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span id="dailySummary" class="font-medium text-slate-700">-</span>
-          <span id="detectedColsSummary" class="font-semibold text-brand-500"></span>
-        </div>
-
-        <!-- DROPDOWN PILIH SHEET -->
-        <div id="sheetSelectWrapper" class="hidden pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center gap-2">
-          <label for="sheetSelector" class="text-xs font-bold text-slate-700 whitespace-nowrap">
-            Pilih Sheet yang akan di-insert:
-          </label>
-          <select id="sheetSelector" class="px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white text-slate-800 sm:w-72 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"></select>
-          <span id="sheetCountInfo" class="text-[11px] text-slate-500"></span>
-        </div>
+      <div id="dailyInfo" class="hidden mt-3 bg-slate-100 rounded-lg px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+        <span id="dailySummary" class="font-medium text-slate-700">-</span>
+        <span id="detectedColsSummary" class="font-semibold text-brand-500"></span>
       </div>
     </section>
 
@@ -172,7 +175,7 @@
           <svg class="w-4 h-4 text-amber-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
             <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
           </svg>
-          <span>Terdeteksi kolom <strong id="detectedColNames" class="underline">-</strong> sudah tersedia di sheet terpilih. Pilih tindakan:</span>
+          <span>Terdeteksi kolom <strong id="detectedColNames" class="underline">-</strong> sudah tersedia di file upload. Pilih tindakan:</span>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <label class="flex items-start gap-2.5 bg-white border border-amber-300 rounded-lg p-3 cursor-pointer hover:border-brand-500 transition">
@@ -192,7 +195,7 @@
         </div>
       </div>
 
-      <!-- 6 CHECKBOX KARTU KOLOM -->
+      <!-- 6 CHECKBOX KARTU KOLOM (3x2 grid di layar besar) -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
         <!-- NAMA -->
         <div id="box_NAMA" class="border border-slate-200 bg-slate-50 rounded-xl p-3.5 transition">
@@ -270,7 +273,7 @@
           </div>
           <label for="sel_KECAMATAN" class="block text-[11px] font-semibold text-slate-500 mb-1">Sumber Kolom Sheet1:</label>
           <select id="sel_KECAMATAN" disabled class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-800 disabled:bg-slate-200 disabled:text-slate-400">
-            <option value="KECAMATAN" selected>KECAMATAN (Kolom O)</option>
+            <option value="KECAMATAN" selected>KECAMATAN</option>
           </select>
         </div>
 
@@ -285,7 +288,7 @@
           </div>
           <label for="sel_KELURAHAN" class="block text-[11px] font-semibold text-slate-500 mb-1">Sumber Kolom Sheet1:</label>
           <select id="sel_KELURAHAN" disabled class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-800 disabled:bg-slate-200 disabled:text-slate-400">
-            <option value="KELURAHAN" selected>KELURAHAN (Kolom P)</option>
+            <option value="KELURAHAN" selected>KELURAHAN</option>
           </select>
         </div>
       </div>
@@ -295,7 +298,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center gap-2">
           <label for="posOption" class="text-xs sm:text-sm font-bold text-slate-700 whitespace-nowrap">Posisi Insert Kolom Baru:</label>
           <select id="posOption" disabled class="px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 max-w-full sm:w-80">
-            <option value="end">-- Muat file atau link spreadsheet terlebih dahulu --</option>
+            <option value="end">-- Upload file harian terlebih dahulu --</option>
           </select>
         </div>
 
@@ -357,7 +360,7 @@
           <thead class="bg-slate-100 sticky top-0 z-10">
             <tr>
               <th class="px-3 py-2.5 text-left font-medium text-slate-400 border-b border-slate-200">
-                Upload file atau masukkan link Google Sheets di atas untuk melihat preview hasil penggabungan...
+                Upload file harian di atas untuk melihat preview hasil penggabungan...
               </th>
             </tr>
           </thead>
@@ -370,27 +373,29 @@
 
   <script>
     // =========================================================================
-    // KONFIGURASI GOOGLE SHEETS MASTER TOKO (12 KOLOM TERMASUK KECAMATAN & KELURAHAN)
+    // KONFIGURASI GOOGLE SHEETS MASTER TOKO (OPTIMASI 12 KOLOM)
+    // Catatan: Sesuaikan huruf kolom di TQ_QUERY jika di Sheet1 berbeda
+    //          O = KECAMATAN, P = KELURAHAN
     // =========================================================================
-    const SHEET_ID = '1ptGfcVPe3d_4m3SZ8bUvVFYOoLFyiZ1s2OjDzpIenmM';
-    const SHEET_GID = '2062428776';
+    let SHEET_ID = '1ptGfcVPe3d_4m3SZ8bUvVFYOoLFyiZ1s2OjDzpIenmM';
+    let SHEET_GID = '2062428776';
+    let SHEET_NAME = 'Sheet1';
     const TQ_QUERY = encodeURIComponent('select A,B,C,D,E,F,G,H,M,N,O,P');
-    const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${SHEET_GID}&tq=${TQ_QUERY}`;
-    const EXPORT_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
-    const CACHE_KEY = 'g305_master_sheet1_cache_v9';
-
+    const CACHE_KEY = 'g305_master_sheet1_cache_v8';
     let masterMap = {};
     let masterCount = 0;
     let dailyWorkbook = null;
+    let dailySelectedSheetName = '';
     let dailyFileName = '';
     let processedSheetData = null;
 
     // =========================================================================
-    // CUSTOM TOAST NOTIFICATION
+    // CUSTOM TOAST NOTIFICATION & CSV PARSER
     // =========================================================================
     function showToast(msg, type = 'error') {
       const banner = document.getElementById('toastBanner');
       const msgEl = document.getElementById('toastMessage');
+      if (!banner || !msgEl) return;
       banner.classList.remove(
         'hidden',
         'bg-red-50', 'border-red-300', 'text-red-800',
@@ -410,12 +415,10 @@
     }
 
     function hideToast() {
-      document.getElementById('toastBanner').classList.add('hidden');
+      const banner = document.getElementById('toastBanner');
+      if (banner) banner.classList.add('hidden');
     }
 
-    // =========================================================================
-    // PARSER CSV RINGAN
-    // =========================================================================
     function parseCsvFast(text) {
       const rows = [];
       let row = [];
@@ -509,12 +512,14 @@
       }
       errBox.classList.add('hidden');
 
+      const gvizUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${SHEET_GID}&tq=${TQ_QUERY}`;
+      const exportCsvUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
+
       let parsedAoa = null;
       let usedFastQuery = false;
 
-      // 1. Coba Fast GVIZ Query (dengan headers=0 agar baris 1 & 2 tidak digabung)
       try {
-        const resp = await fetch(`${GVIZ_URL}&t=${Date.now()}`);
+        const resp = await fetch(`${gvizUrl}&t=${Date.now()}`);
         if (resp.ok) {
           const text = await resp.text();
           if (text && !text.trim().startsWith('<!DOCTYPE html')) {
@@ -529,10 +534,9 @@
         console.warn('Fast GVIZ fetch gagal, beralih ke fallback export:', err);
       }
 
-      // 2. Fallback ke Export CSV langsung jika GVIZ gagal atau header tidak ketemu
       if (!parsedAoa) {
         try {
-          const resp = await fetch(`${EXPORT_CSV_URL}&t=${Date.now()}`);
+          const resp = await fetch(`${exportCsvUrl}&t=${Date.now()}`);
           if (resp.ok) {
             const text = await resp.text();
             if (text && !text.trim().startsWith('<!DOCTYPE html')) {
@@ -559,17 +563,12 @@
         badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800';
         statMaster.textContent = '0 Toko (Gagal)';
         errBox.classList.remove('hidden');
-        errBox.innerHTML = '<strong>Gagal memuat Google Sheets!</strong> Pastikan file spreadsheet Master Toko sudah diset akses berbaginya (Share) menjadi <strong>"Anyone with the link (Siapa saja yang memiliki link) &rarr; Viewer (Pelihat)"</strong> lalu klik tombol <strong>Refresh Master</strong>.';
+        errBox.innerHTML = '<strong>Gagal memuat Google Sheets!</strong> Pastikan file spreadsheet Master Toko sudah diset akses berbaginya (Share) menjadi <strong>"Anyone with the link &rarr; Viewer"</strong> lalu klik tombol <strong>Refresh Master</strong>.';
         return;
       }
 
-      parseMasterAoa(parsedAoa, usedFastQuery, isManualRefresh);
-    }
-
-    function parseMasterAoa(aoa, usedFastQuery, isManualRefresh) {
       try {
-        const headerIdx = findMasterHeaderRow(aoa);
-
+        const headerIdx = findMasterHeaderRow(parsedAoa);
         if (headerIdx === -1) {
           showToast('Struktur <strong>Sheet1</strong> pada Google Sheets tidak sesuai (kolom TOKO tidak ditemukan di Kolom A).', 'error');
           return;
@@ -583,14 +582,13 @@
         const newMap = {};
         let count = 0;
 
-        // Jika menggunakan TQ_QUERY (A,B,C,D,E,F,G,H,M,N,O,P), indeks kolom menjadi 0..11
         const idxWil13 = usedFastQuery ? 8 : 12;
         const idxWil9 = usedFastQuery ? 9 : 13;
         const idxKecamatan = usedFastQuery ? 10 : 14;
         const idxKelurahan = usedFastQuery ? 11 : 15;
 
-        for (let r = headerIdx + 1; r < aoa.length; r++) {
-          const row = aoa[r];
+        for (let r = headerIdx + 1; r < parsedAoa.length; r++) {
+          const row = parsedAoa[r];
           if (!row) continue;
           const kode = String(row[0] || '').trim().toUpperCase();
           if (!kode) continue;
@@ -622,10 +620,9 @@
         } catch (e) {}
 
         const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-        const badge = document.getElementById('masterBadge');
         badge.textContent = `Master Online (${masterCount.toLocaleString('en-US')} Toko • ${nowStr})`;
         badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
-        document.getElementById('statMasterCount').textContent = `${masterCount.toLocaleString('en-US')} Toko (Live Sheet1)`;
+        statMaster.textContent = `${masterCount.toLocaleString('en-US')} Toko (Live Sheet1)`;
 
         if (isManualRefresh) {
           showToast(`Data Master Toko berhasil diperbarui (${masterCount.toLocaleString('en-US')} toko dari Sheet1).`, 'success');
@@ -634,6 +631,108 @@
         if (dailyWorkbook) processDailyWorkbook(false);
       } catch (err) {
         showToast('Terjadi kesalahan saat memproses data CSV Master: ' + err.message, 'error');
+      }
+    }
+
+    function populateDailySheetDropdown(sheetNames, isGsheet = false) {
+      const excelBox = document.getElementById('excelSheetSelectorBox');
+      const excelSel = document.getElementById('dailySheetSelect');
+      const gsheetBox = document.getElementById('gsheetSheetSelectorBox');
+      const gsheetSel = document.getElementById('gsheetSheetSelect');
+
+      const activeSel = isGsheet ? gsheetSel : excelSel;
+      const activeBox = isGsheet ? gsheetBox : excelBox;
+      const otherBox = isGsheet ? excelBox : gsheetBox;
+
+      otherBox.classList.add('hidden');
+      activeSel.innerHTML = '';
+
+      sheetNames.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        activeSel.appendChild(opt);
+      });
+
+      dailySelectedSheetName = sheetNames[0] || '';
+      if (sheetNames.length > 0) {
+        activeBox.classList.remove('hidden');
+      } else {
+        activeBox.classList.add('hidden');
+      }
+    }
+
+    async function loadDailyFromGoogleSheets() {
+      const rawUrl = (document.getElementById('dailyGsheetUrl').value || '').trim();
+      if (!rawUrl) {
+        showToast('Masukkan link atau ID Google Spreadsheet yang akan diedit terlebih dahulu.', 'warn');
+        return;
+      }
+
+      const idMatch = rawUrl.match(/\/d\/([a-zA-Z0-9-_]+)/);
+      const targetId = idMatch ? idMatch[1] : rawUrl;
+      const gidMatch = rawUrl.match(/gid=(\d+)/);
+      const targetGid = gidMatch ? gidMatch[1] : '';
+
+      const badge = document.getElementById('dailyBadge');
+      badge.textContent = 'Memuat & Deteksi Sheet...';
+      badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+
+      try {
+        // 1. Coba unduh sebagai .xlsx agar seluruh daftar sheet otomatis terdeteksi
+        const exportXlsxUrl = `https://docs.google.com/spreadsheets/d/${targetId}/export?format=xlsx&t=${Date.now()}`;
+        const resp = await fetch(exportXlsxUrl);
+
+        if (resp.ok) {
+          const contentType = resp.headers.get('content-type') || '';
+          if (!contentType.includes('text/html')) {
+            const arrayBuf = await resp.arrayBuffer();
+            dailyWorkbook = XLSX.read(new Uint8Array(arrayBuf), { type: 'array', cellDates: true });
+            dailyFileName = `GSheet_${targetId.slice(0, 8)}`;
+
+            populateDailySheetDropdown(dailyWorkbook.SheetNames, true);
+            badge.textContent = 'Google Sheets Terbaca';
+            badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+            document.getElementById('dailyInfo').classList.remove('hidden');
+            document.getElementById('dailySummary').textContent = `Sumber aktif: Google Sheets (${dailyWorkbook.SheetNames.length} sheet terdeteksi)`;
+
+            processDailyWorkbook(true);
+            showToast(`Berhasil mendeteksi <strong>${dailyWorkbook.SheetNames.length} sheet</strong> dari Google Sheets.`, 'success');
+            return;
+          }
+        }
+
+        // 2. Fallback ke CSV jika export xlsx diblokir
+        let csvUrl = `https://docs.google.com/spreadsheets/d/${targetId}/gviz/tq?tqx=out:csv`;
+        if (targetGid) csvUrl += `&gid=${encodeURIComponent(targetGid)}`;
+        const csvResp = await fetch(`${csvUrl}&t=${Date.now()}`);
+        if (!csvResp.ok) throw new Error(`HTTP ${csvResp.status}`);
+        const csvText = await csvResp.text();
+        if (!csvText || csvText.trim().startsWith('<!DOCTYPE html')) {
+          throw new Error('Akses ditolak. Pastikan Share diset ke "Anyone with the link -> Viewer".');
+        }
+
+        const aoa = parseCsvFast(csvText);
+        const sheetLabel = targetGid ? `Sheet_GID_${targetGid}` : 'Sheet1';
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, sheetLabel);
+
+        dailyWorkbook = wb;
+        dailyFileName = `GSheet_${sheetLabel}`;
+        populateDailySheetDropdown([sheetLabel], true);
+
+        badge.textContent = 'Google Sheets Terbaca';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        document.getElementById('dailyInfo').classList.remove('hidden');
+        document.getElementById('dailySummary').textContent = `Sumber aktif: Google Sheets (${sheetLabel})`;
+
+        processDailyWorkbook(true);
+        showToast(`Data Google Sheets (${sheetLabel}) berhasil dimuat.`, 'success');
+      } catch (err) {
+        badge.textContent = 'Gagal Memuat';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+        showToast('Gagal memuat Google Sheets: ' + err.message, 'error');
       }
     }
 
@@ -698,53 +797,8 @@
     }
 
     // =========================================================================
-    // 3. TAB INPUT (UPLOAD FILE VS LINK SPREADSHEET) & PILIHAN SHEET
+    // 3. FILE UPLOAD & DETEKSI KOLOM EKSISTING
     // =========================================================================
-    const tabUpload = document.getElementById('tabUpload');
-    const tabLink = document.getElementById('tabLink');
-    const panelUpload = document.getElementById('panelUpload');
-    const panelLink = document.getElementById('panelLink');
-
-    function switchSourceTab(mode) {
-      if (mode === 'upload') {
-        tabUpload.className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-brand-500 shadow-sm transition';
-        tabLink.className = 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-800 transition';
-        panelUpload.classList.remove('hidden');
-        panelLink.classList.add('hidden');
-      } else {
-        tabLink.className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-brand-500 shadow-sm transition';
-        tabUpload.className = 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-800 transition';
-        panelLink.classList.remove('hidden');
-        panelUpload.classList.add('hidden');
-      }
-    }
-
-    tabUpload.addEventListener('click', () => switchSourceTab('upload'));
-    tabLink.addEventListener('click', () => switchSourceTab('link'));
-
-    function populateSheetSelector(sheetNames) {
-      const wrapper = document.getElementById('sheetSelectWrapper');
-      const selectEl = document.getElementById('sheetSelector');
-      const countInfo = document.getElementById('sheetCountInfo');
-
-      selectEl.innerHTML = '';
-      sheetNames.forEach(name => {
-        const opt = document.createElement('option');
-        opt.value = name;
-        opt.textContent = name;
-        selectEl.appendChild(opt);
-      });
-
-      selectEl.value = sheetNames[0];
-      countInfo.textContent = `Total ${sheetNames.length} sheet ditemukan`;
-      wrapper.classList.remove('hidden');
-    }
-
-    document.getElementById('sheetSelector').addEventListener('change', () => {
-      hideToast();
-      if (dailyWorkbook) processDailyWorkbook(true);
-    });
-
     function setupDropzone(dzId, inputId, callback) {
       const dz = document.getElementById(dzId);
       const inp = document.getElementById(inputId);
@@ -786,8 +840,8 @@
       const asAliases = ['AS', 'ASPV', 'SPV', 'ASPV_NAME', 'AREA SPV', 'SUPERVISOR'];
       const amAliases = ['AM', 'AMGR', 'MGR', 'AMGR_NAME', 'AREA MGR', 'AREA MANAGER', 'MANAGER'];
       const wilayahAliases = ['WILAYAH', 'WILAYAH-13', 'WILAYAH-9', 'WILAYAH 13', 'WILAYAH 9', 'WIL'];
-      const kecamatanAliases = ['KECAMATAN', 'KEC', 'DISTRICT', 'NAMA_KECAMATAN'];
-      const kelurahanAliases = ['KELURAHAN', 'KEL', 'DESA', 'SUBDISTRICT', 'NAMA_KELURAHAN'];
+      const kecAliases = ['KECAMATAN', 'KEC', 'KEC_NAME', 'NAMA KECAMATAN'];
+      const kelAliases = ['KELURAHAN', 'KEL', 'KEL_NAME', 'DESA', 'KELURAHAN/DESA', 'NAMA KELURAHAN'];
 
       for (let c = 0; c < headerRow.length; c++) {
         const h1 = String(headerRow[c] || '').trim().toUpperCase();
@@ -806,10 +860,10 @@
         if ((wilayahAliases.includes(h1) || wilayahAliases.includes(h2) || wilayahAliases.includes(combined)) && existing.WILAYAH === -1) {
           existing.WILAYAH = c;
         }
-        if ((kecamatanAliases.includes(h1) || kecamatanAliases.includes(h2) || kecamatanAliases.includes(combined)) && existing.KECAMATAN === -1) {
+        if ((kecAliases.includes(h1) || kecAliases.includes(h2) || kecAliases.includes(combined)) && existing.KECAMATAN === -1) {
           existing.KECAMATAN = c;
         }
-        if ((kelurahanAliases.includes(h1) || kelurahanAliases.includes(h2) || kelurahanAliases.includes(combined)) && existing.KELURAHAN === -1) {
+        if ((kelAliases.includes(h1) || kelAliases.includes(h2) || kelAliases.includes(combined)) && existing.KELURAHAN === -1) {
           existing.KELURAHAN = c;
         }
       }
@@ -863,15 +917,15 @@
       reader.onload = function(e) {
         try {
           dailyWorkbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+          populateDailySheetDropdown(dailyWorkbook.SheetNames);
           const badge = document.getElementById('dailyBadge');
           badge.textContent = 'File Terbaca';
           badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
 
           const info = document.getElementById('dailyInfo');
           info.classList.remove('hidden');
-          document.getElementById('dailySummary').textContent = `File aktif: ${file.name}`;
+          document.getElementById('dailySummary').textContent = `File aktif: ${file.name} (${dailyWorkbook.SheetNames.length} sheet)`;
 
-          populateSheetSelector(dailyWorkbook.SheetNames);
           processDailyWorkbook(true);
         } catch (err) {
           showToast('Gagal membaca file Excel/CSV: ' + err.message, 'error');
@@ -880,138 +934,30 @@
       reader.readAsArrayBuffer(file);
     }
 
-    function extractSpreadsheetInfo(url) {
-      const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-      const gidMatch = url.match(/[#&?]gid=(\d+)/);
-      return {
-        spreadsheetId: idMatch ? idMatch[1] : null,
-        gid: gidMatch ? gidMatch[1] : '0'
-      };
-    }
-
-    async function handleSpreadsheetUrl() {
-      hideToast();
-      const url = document.getElementById('sheetUrlInput').value.trim();
-      if (!url) {
-        showToast('Masukkan link Google Sheets terlebih dahulu.', 'warn');
-        return;
-      }
-
-      const { spreadsheetId, gid } = extractSpreadsheetInfo(url);
-      if (!spreadsheetId) {
-        showToast('Link Google Sheets tidak valid. Pastikan formatnya seperti <code>https://docs.google.com/spreadsheets/d/ID_SPREADSHEET/edit</code>.', 'error');
-        return;
-      }
-
-      const btn = document.getElementById('btnLoadSheetUrl');
-      const badge = document.getElementById('dailyBadge');
-      btn.disabled = true;
-      btn.textContent = 'Memuat...';
-      badge.textContent = 'Memuat Spreadsheet...';
-      badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
-
-      try {
-        // 1. Coba export XLSX agar seluruh sheet terbaca sekaligus
-        const xlsxUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=xlsx&t=${Date.now()}`;
-        let loaded = false;
-
-        try {
-          const resp = await fetch(xlsxUrl);
-          const contentType = resp.headers.get('content-type') || '';
-          if (resp.ok && !contentType.includes('text/html')) {
-            const buf = await resp.arrayBuffer();
-            dailyWorkbook = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
-            loaded = true;
-          }
-        } catch (err) {
-          console.warn('Export XLSX gagal, mencoba fallback CSV:', err);
-        }
-
-        // 2. Fallback ke CSV untuk gid terkait jika export XLSX tidak diizinkan
-        if (!loaded) {
-          const csvUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}&t=${Date.now()}`;
-          const respCsv = await fetch(csvUrl);
-          if (respCsv.ok) {
-            const text = await respCsv.text();
-            if (text && !text.trim().startsWith('<!DOCTYPE html')) {
-              const aoa = parseCsvFast(text);
-              const ws = XLSX.utils.aoa_to_sheet(aoa);
-              const wb = XLSX.utils.book_new();
-              XLSX.utils.book_append_sheet(wb, ws, `Sheet_gid_${gid}`);
-              dailyWorkbook = wb;
-              loaded = true;
-              showToast('Hanya sheet aktif (berdasarkan GID) yang berhasil dimuat karena pembatasan ekspor XLSX.', 'warn');
-            }
-          }
-        }
-
-        if (!loaded) {
-          badge.textContent = 'Gagal Memuat';
-          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800';
-          showToast('Gagal memuat Google Sheets. Pastikan akses berbagi spreadsheet diset ke <strong>"Anyone with the link &rarr; Viewer"</strong>.', 'error');
-          return;
-        }
-
-        dailyFileName = `GoogleSheet_${spreadsheetId.slice(0, 8)}`;
-        badge.textContent = 'Spreadsheet Terbaca';
-        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
-
-        const info = document.getElementById('dailyInfo');
-        info.classList.remove('hidden');
-        document.getElementById('dailySummary').textContent = `Sumber aktif: Google Sheets (${spreadsheetId.slice(0, 12)}...)`;
-
-        populateSheetSelector(dailyWorkbook.SheetNames);
-        processDailyWorkbook(true);
-      } catch (err) {
-        badge.textContent = 'Gagal Memuat';
-        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800';
-        showToast('Terjadi kesalahan saat memuat link Google Sheets: ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Muat Spreadsheet';
-      }
-    }
-
     // =========================================================================
     // 4. LOGIKA PENGGABUNGAN DATA (REPLACE & INSERT) + TRIM SEL KOSONG
     // =========================================================================
-    function resetPreviewOnInvalidSheet() {
-      processedSheetData = null;
-      document.getElementById('btnDownloadXlsx').disabled = true;
-      document.getElementById('btnDownloadCsv').disabled = true;
-      document.getElementById('statTotal').textContent = '0';
-      document.getElementById('statMatched').textContent = '0';
-      document.getElementById('statUnmatched').textContent = '0';
-      document.getElementById('unmatchedBox').classList.add('hidden');
-      document.getElementById('legendBox').classList.add('hidden');
-      document.getElementById('conflictPanel').classList.add('hidden');
-      document.getElementById('detectedColsSummary').textContent = 'Sheet tidak memiliki kolom kode toko';
-      document.querySelector('#previewTable thead').innerHTML = '<tr><th class="px-3 py-2.5 text-left font-medium text-slate-400 border-b border-slate-200">Pilih sheet lain yang memiliki kolom kode toko...</th></tr>';
-      document.querySelector('#previewTable tbody').innerHTML = '';
-    }
-
     function processDailyWorkbook(isNewFile = false) {
       if (!dailyWorkbook) return;
 
-      const sheetSelector = document.getElementById('sheetSelector');
-      const sheetName = (sheetSelector && sheetSelector.value && dailyWorkbook.Sheets[sheetSelector.value])
-        ? sheetSelector.value
+      const sheetName = (dailySelectedSheetName && dailyWorkbook.Sheets[dailySelectedSheetName])
+        ? dailySelectedSheetName
         : dailyWorkbook.SheetNames[0];
-
       const ws = dailyWorkbook.Sheets[sheetName];
       let rawAoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
       const origMerges = ws['!merges'] || [];
 
+      // Pangkas baris kosong di bagian paling bawah (mencegah error "Too many properties to enumerate")
       while (rawAoa.length > 0 && rawAoa[rawAoa.length - 1].every(cell => String(cell ?? '').trim() === '')) {
         rawAoa.pop();
       }
 
       if (rawAoa.length < 2) {
-        resetPreviewOnInvalidSheet();
-        showToast(`Sheet <strong>${sheetName}</strong> tidak memiliki baris data yang cukup.`, 'warn');
+        showToast('File yang diupload tidak memiliki baris data yang cukup.', 'warn');
         return;
       }
 
+      // Cari batas kolom paling kanan yang benar-benar berisi data
       let maxCol = 0;
       rawAoa.forEach(row => {
         for (let c = row.length - 1; c >= 0; c--) {
@@ -1042,13 +988,13 @@
       }
 
       if (kdtkColIdx === -1) {
-        resetPreviewOnInvalidSheet();
-        showToast(`Kolom <strong>KDTK / TOKO / SHOP / TOK_CODE / KODE_TOKO</strong> tidak ditemukan pada 10 baris pertama sheet <strong>${sheetName}</strong>!`, 'error');
+        showToast('Kolom <strong>KDTK / TOKO / SHOP / TOK_CODE / KODE_TOKO</strong> tidak ditemukan pada 10 baris pertama file yang diupload!', 'error');
         return;
       }
 
       const existingCols = detectExistingMasterCols(rawAoa, headerRowIdx);
 
+      // Update indikator badge "Ada di Kolom X" pada kartu kolom
       const foundLabels = [];
       colConfigs.forEach(cfg => {
         const tagEl = document.getElementById(cfg.tag);
@@ -1069,7 +1015,7 @@
         conflictPanel.classList.remove('hidden');
         document.getElementById('detectedColNames').textContent = foundLabels.join(', ');
       } else {
-        detectedSummaryEl.textContent = 'Belum ada kolom eksisting (Mode Insert Baru)';
+        detectedSummaryEl.textContent = 'Belum ada kolom AS/AM/Wilayah (Mode Insert Baru)';
         conflictPanel.classList.add('hidden');
       }
 
@@ -1077,6 +1023,7 @@
         populatePositionDropdown(rawAoa, headerRowIdx, kdtkColIdx, existingCols.NAMA);
       }
 
+      // Cari baris awal data toko (melewati sub-header jika ada)
       let dataStartIdx = headerRowIdx + 1;
       while (dataStartIdx < rawAoa.length) {
         const cellVal = String(rawAoa[dataStartIdx][kdtkColIdx] || '').trim().toUpperCase();
@@ -1169,6 +1116,7 @@
         newAoa.push(row);
       }
 
+      // Sesuaikan merge cells Excel (abaikan merge di luar batas baris/kolom aktif)
       const maxValidRow = newAoa.length - 1;
       const maxValidCol = (newAoa[headerRowIdx] ? newAoa[headerRowIdx].length : 1) - 1;
       const newMerges = [];
@@ -1316,6 +1264,7 @@
 
         const totalCols = aoa[0] ? aoa[0].length : 0;
 
+        // Styling khusus baris header saja (cepat & bebas beban memori)
         for (let R = 0; R < dataStartIdx; ++R) {
           for (let C = 0; C < totalCols; ++C) {
             const addr = XLSX.utils.encode_cell({ r: R, c: C });
@@ -1348,6 +1297,7 @@
           }
         }
 
+        // Format tanggal pada sel data jika ada
         for (let R = dataStartIdx; R < aoa.length; ++R) {
           for (let C = 0; C < totalCols; ++C) {
             if (aoa[R][C] instanceof Date) {
@@ -1365,7 +1315,7 @@
 
         const wbBase64 = XLSX.write(newWb, { bookType: 'xlsx', type: 'base64' });
         const dataUri = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbBase64;
-        triggerSafeDownload(dataUri, `${dailyFileName}_${sheetName}_WITH_MASTER.xlsx`);
+        triggerSafeDownload(dataUri, `${dailyFileName}_WITH_MASTER.xlsx`);
       } catch (err) {
         showToast('Gagal membuat file Excel: ' + err.message, 'error');
       }
@@ -1374,7 +1324,7 @@
     document.getElementById('btnDownloadCsv').addEventListener('click', () => {
       if (!processedSheetData) return;
       try {
-        const { sheetName, aoa, headerRowIdx, dataStartIdx } = processedSheetData;
+        const { aoa, headerRowIdx, dataStartIdx } = processedSheetData;
         const lines = [];
 
         const targetRows = [aoa[headerRowIdx], ...aoa.slice(dataStartIdx)];
@@ -1388,7 +1338,7 @@
 
         const csvContent = '\uFEFF' + lines.join('\n');
         const dataUri = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent);
-        triggerSafeDownload(dataUri, `${dailyFileName}_${sheetName}_WITH_MASTER.csv`);
+        triggerSafeDownload(dataUri, `${dailyFileName}_WITH_MASTER.csv`);
       } catch (err) {
         showToast('Gagal membuat file CSV: ' + err.message, 'error');
       }
@@ -1397,12 +1347,29 @@
     // Event Listeners
     document.getElementById('posOption').addEventListener('change', () => processDailyWorkbook(false));
     document.getElementById('btnReloadMaster').addEventListener('click', () => loadMasterFromGoogleSheets(true));
-    document.getElementById('btnLoadSheetUrl').addEventListener('click', handleSpreadsheetUrl);
-    document.getElementById('sheetUrlInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') handleSpreadsheetUrl();
+    document.getElementById('tabDailyUpload').addEventListener('click', () => {
+      document.getElementById('panelDailyUpload').classList.remove('hidden');
+      document.getElementById('panelDailyGsheet').classList.add('hidden');
+      document.getElementById('tabDailyUpload').className = 'px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border-2 border-brand-500 bg-brand-50 text-brand-700 transition';
+      document.getElementById('tabDailyGsheet').className = 'px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition';
     });
+    document.getElementById('tabDailyGsheet').addEventListener('click', () => {
+      document.getElementById('panelDailyUpload').classList.add('hidden');
+      document.getElementById('panelDailyGsheet').classList.remove('hidden');
+      document.getElementById('tabDailyGsheet').className = 'px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border-2 border-brand-500 bg-brand-50 text-brand-700 transition';
+      document.getElementById('tabDailyUpload').className = 'px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition';
+    });
+    document.getElementById('dailySheetSelect').addEventListener('change', (e) => {
+      dailySelectedSheetName = e.target.value;
+      processDailyWorkbook(true);
+    });
+    document.getElementById('gsheetSheetSelect').addEventListener('change', (e) => {
+      dailySelectedSheetName = e.target.value;
+      processDailyWorkbook(true);
+    });
+    document.getElementById('btnLoadDailyGsheet').addEventListener('click', loadDailyFromGoogleSheets);
 
-    // Inisialisasi
+    // Inisialisasi (Muat cache instan dulu, lalu sinkron dari Google Sheets)
     setupDropzone('dzDaily', 'fileDaily', handleDailyFile);
     loadCacheImmediately();
     loadMasterFromGoogleSheets(false);
