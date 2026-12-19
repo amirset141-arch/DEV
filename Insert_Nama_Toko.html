@@ -489,7 +489,7 @@
     function findMasterHeaderRow(aoa) {
       const validHeaders = ['TOKO', 'KDTK', 'KODE TOKO', 'KODE_TOKO', 'SHOP', 'TOK_CODE'];
       for (let r = 0; r < Math.min(15, aoa.length); r++) {
-        const rawCell = (aoa[r] && aoa[r] !== undefined) ? String(aoa[r]) : '';
+        const rawCell = (aoa[r] && aoa[r][0] !== undefined) ? String(aoa[r][0]) : '';
         const colA = rawCell.replace(/^\uFEFF/, '').trim().toUpperCase();
         if (validHeaders.includes(colA)) {
           return r;
@@ -592,7 +592,7 @@
         for (let r = headerIdx + 1; r < aoa.length; r++) {
           const row = aoa[r];
           if (!row) continue;
-          const kode = String(row || '').trim().toUpperCase();
+          const kode = String(row[0] || '').trim().toUpperCase();
           if (!kode) continue;
 
           newMap[kode] = {
@@ -735,7 +735,7 @@
         selectEl.appendChild(opt);
       });
 
-      selectEl.value = sheetNames;
+      selectEl.value = sheetNames[0];
       countInfo.textContent = `Total ${sheetNames.length} sheet ditemukan`;
       wrapper.classList.remove('hidden');
     }
@@ -759,10 +759,10 @@
       dz.addEventListener('drop', (e) => {
         e.preventDefault();
         dz.classList.remove('border-brand-500', 'bg-brand-50');
-        if (e.dataTransfer.files.length) callback(e.dataTransfer.files);
+        if (e.dataTransfer.files.length) callback(e.dataTransfer.files[0]);
       });
       inp.addEventListener('change', (e) => {
-        if (e.target.files.length) callback(e.target.files);
+        if (e.target.files.length) callback(e.target.files[0]);
       });
     }
 
@@ -996,7 +996,7 @@
       const sheetSelector = document.getElementById('sheetSelector');
       const sheetName = (sheetSelector && sheetSelector.value && dailyWorkbook.Sheets[sheetSelector.value])
         ? sheetSelector.value
-        : dailyWorkbook.SheetNames;
+        : dailyWorkbook.SheetNames[0];
 
       const ws = dailyWorkbook.Sheets[sheetName];
       let rawAoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
@@ -1273,7 +1273,7 @@
           const td = document.createElement('td');
           let val = aoa[r][c];
           if (val instanceof Date) {
-            val = val.toISOString().split('T');
+            val = val.toISOString().split('T')[0];
           } else if (typeof val === 'number') {
             val = Number.isInteger(val)
               ? val.toLocaleString('en-US')
@@ -1314,7 +1314,7 @@
         const newWs = XLSX.utils.aoa_to_sheet(aoa);
         newWs['!merges'] = merges;
 
-        const totalCols = aoa ? aoa.length : 0;
+        const totalCols = aoa[0] ? aoa[0].length : 0;
 
         for (let R = 0; R < dataStartIdx; ++R) {
           for (let C = 0; C < totalCols; ++C) {
@@ -1380,7 +1380,7 @@
         const targetRows = [aoa[headerRowIdx], ...aoa.slice(dataStartIdx)];
         targetRows.forEach(row => {
           const formatted = row.map(v => {
-            if (v instanceof Date) return v.toISOString().split('T');
+            if (v instanceof Date) return v.toISOString().split('T')[0];
             return String(v ?? '').replace(/\|/g, ' ').trim();
           });
           lines.push(formatted.join('|'));
