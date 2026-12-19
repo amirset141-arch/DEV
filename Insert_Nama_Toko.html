@@ -587,13 +587,13 @@
           if (!kode) continue;
 
           newMap[kode] = {
-            NAMA: clean(row),
-            AS_NIK_NAMA: clean(row),
-            AS_NAMA_LENGKAP: clean(row),
-            AS_INISIAL: clean(row),
-            AM_NIK_NAMA: clean(row),
-            AM_NAMA_LENGKAP: clean(row),
-            AM_INISIAL: clean(row),
+            NAMA: clean(row[1]),
+            AS_NIK_NAMA: clean(row[4]),
+            AS_NAMA_LENGKAP: clean(row[5]),
+            AS_INISIAL: clean(row[6]),
+            AM_NIK_NAMA: clean(row[7]),
+            AM_NAMA_LENGKAP: clean(row[8]),
+            AM_INISIAL: clean(row[3]),
             WILAYAH_13: clean(row[idxWil13]),
             WILAYAH_9: clean(row[idxWil9]),
             KECAMATAN: clean(row[idxKecamatan]),
@@ -875,8 +875,8 @@
       const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
       const gidMatch = url.match(/[#&?]gid=(\d+)/);
       return {
-        spreadsheetId: idMatch ? idMatch : null,
-        gid: gidMatch ? gidMatch : '0'
+        spreadsheetId: idMatch ? idMatch[1] : null,
+        gid: gidMatch ? gidMatch[1] : '0'
       };
     }
 
