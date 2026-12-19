@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Update Sheet PLANO - Acuan KD_PAKET</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Toast -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md pointer-events-none"></div>
+
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- Header -->
+    <header class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900">Update Sheet PLANO</h1>
+          <p class="text-xs sm:text-sm text-slate-500">
+            Acuan Kolom A (<code class="font-semibold text-indigo-600">KD_PAKET</code>) &bull; Hapus data lama yang sama, sisakan yang berbeda, lalu tambahkan file baru.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="statusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+          Memuat Data PLANO...
+        </span>
+        <button id="btnReloadOld" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+          <span>Refresh PLANO</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Upload Dropzone -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+          <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-600"></i>
+          <span>1. Upload File Baru (ZIP / CSV / Excel)</span>
+        </h2>
+        <span id="uploadedFileInfo" class="text-xs text-slate-500">Belum ada file dipilih</span>
+      </div>
+
+      <div id="dropZone" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-xl p-8 text-center cursor-pointer transition">
+        <input id="fileInput" type="file" accept=".zip,.csv,.xlsx,.xls,.txt" class="hidden" />
+        <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="file-up" class="w-6 h-6"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-700">Klik atau tarik file baru ke sini</p>
+        <p class="text-xs text-slate-500 mt-1">Mendukung format <code>.zip</code>, <code>.csv</code>, <code>.xlsx</code>, atau <code>.xls</code></p>
+      </div>
+
+      <!-- Progress Bar -->
+      <div id="progressPanel" class="hidden space-y-1.5">
+        <div class="flex justify-between text-xs font-medium text-slate-600">
+          <span id="progressText">Memproses data...</span>
+          <span id="progressPct" class="tabular-nums text-indigo-600">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-indigo-600 transition-all duration-200" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Audit KPI -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Baris Lama (PLANO)</p>
+        <p id="kpiOld" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-rose-200 bg-rose-50/40 p-4 shadow-xs">
+        <p class="text-[11px] font-semibold text-rose-700 uppercase tracking-wider">Lama Dihapus (Sama)</p>
+        <p id="kpiDeleted" class="text-xl font-bold text-rose-700 mt-1 tabular-nums">0</p>
+        <p id="kpiDeletedKeys" class="text-[11px] text-rose-600 mt-0.5 tabular-nums">0 KD_PAKET sama</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Lama Disisakan</p>
+        <p id="kpiKept" class="text-xl font-bold text-slate-800 mt-1 tabular-nums">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-xs">
+        <p class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Baris File Baru</p>
+        <p id="kpiNew" class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-xs col-span-2 lg:col-span-1">
+        <p class="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider">Total Akhir PLANO</p>
+        <p id="kpiFinal" class="text-xl font-bold text-indigo-700 mt-1 tabular-nums">0</p>
+      </div>
+    </section>
+
+    <!-- Action Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="text-xs text-slate-600">
+        <p class="font-semibold text-slate-800">2. Eksekusi Update ke Google Sheets</p>
+        <p class="mt-0.5">Pastikan ringkasan angka di atas sudah sesuai sebelum menimpa sheet <strong>PLANO</strong>.</p>
+      </div>
+      <button id="btnReplaceSheet" disabled class="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition disabled:opacity-40 disabled:pointer-events-none">
+        <i data-lucide="database" class="w-4 h-4"></i>
+        <span>Replace Isi Sheet PLANO</span>
+      </button>
+    </section>
+
+    <!-- Preview Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm font-semibold text-slate-800">Pratinjau Hasil Akhir (Maks 50 baris pertama)</h3>
+        <div class="flex items-center gap-3 text-[11px]">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span> Sisa Lama</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Data Baru</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto max-h-[55vh]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead id="previewHead" class="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200"></thead>
+          <tbody id="previewBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="py-10 text-center text-xs text-slate-400">
+        Unggah file baru untuk melihat pratinjau hasil penggabungan.
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // URL Web App Apps Script Backend yang sudah tertanam permanen:
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzwSUN0HtE5I1wUFuOOztlKThUGeLbq99rkZpt-vpWnt1A16T9CrBJ2S_55cI6z7KaF/exec';
+
+    const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
+
+    const state = {
+      oldHeaders: [],
+      oldRows: [],
+      finalHeaders: [],
+      finalRows: [],
+      finalOrigins: [] // 'old' | 'new'
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function showToast(msg, type = 'info') {
+      const box = document.createElement('div');
+      const colors = type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-800 text-white';
+      box.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium pointer-events-auto transition-opacity duration-300`;
+      box.textContent = msg;
+      el('toastContainer').appendChild(box);
+      setTimeout(() => {
+        box.style.opacity = '0';
+        setTimeout(() => box.remove(), 300);
+      }, 4500);
+    }
+
+    function setProgress(show, text = '', pct = 0) {
+      el('progressPanel').classList.toggle('hidden', !show);
+      if (show) {
+        el('progressText').textContent = text;
+        el('progressPct').textContent = `${Math.round(pct)}%`;
+        el('progressBar').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      }
+    }
+
+    function normalizeKey(v) {
+      return String(v ?? '').trim().toUpperCase();
+    }
+
+    // 1. Load data lama dari sheet PLANO
+    async function loadOldPlanoData() {
+      const badge = el('statusBadge');
+      badge.textContent = 'Memuat Data PLANO...';
+      badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+
+      try {
+        let res;
+        if (IS_GAS_ENV) {
+          res = await new Promise((resolve, reject) => {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getPlanoData();
+          });
+        } else {
+          if (!WEB_APP_URL) {
+            throw new Error('WEB_APP_URL belum diisi.');
+          }
+          const resp = await fetch(WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'getPlanoData' })
+          });
+          res = await resp.json();
+        }
+
+        if (!res || !res.success) {
+          throw new Error(res ? res.error : 'Respons tidak valid.');
+        }
+
+        state.oldHeaders = res.headers || [];
+        state.oldRows = res.rows || [];
+        el('kpiOld').textContent = state.oldRows.length.toLocaleString('id-ID');
+
+        badge.textContent = `PLANO Siap (${state.oldRows.length.toLocaleString('id-ID')} baris)`;
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+      } catch (err) {
+        badge.textContent = 'Gagal Memuat PLANO';
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800';
+        showToast(err.message, 'error');
+      }
+    }
+
+    // 2. Parse file baru (.zip, .csv, .xlsx, .xls)
+    async function parseUploadedFile(file) {
+      setProgress(true, `Membaca ${file.name}...`, 20);
+      const lower = file.name.toLowerCase();
+
+      let workbook;
+      if (lower.endsWith('.zip')) {
+        const zip = await JSZip.loadAsync(file);
+        const target = Object.values(zip.files).find(f => !f.dir && /\.(csv|xlsx|xls|txt)$/i.test(f.name) && !f.name.startsWith('__MACOSX'));
+        if (!target) throw new Error('Tidak ditemukan file CSV/Excel di dalam ZIP.');
+        const buf = await target.async('arraybuffer');
+        if (target.name.toLowerCase().endsWith('.csv') || target.name.toLowerCase().endsWith('.txt')) {
+          const text = new TextDecoder('utf-8').decode(buf);
+          return parseDelimitedText(text);
+        }
+        workbook = XLSX.read(new Uint8Array(buf), { type: 'array' });
+      } else if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
+        const text = await file.text();
+        return parseDelimitedText(text);
+      } else {
+        const buf = await file.arrayBuffer();
+        workbook = XLSX.read(new Uint8Array(buf), { type: 'array' });
+      }
+
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const aoa = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+      const cleaned = aoa.filter(row => row.some(c => String(c ?? '').trim() !== ''));
+      if (cleaned.length < 2) throw new Error('File tidak memiliki cukup baris data.');
+      return {
+        headers: cleaned[0].map(h => String(h || '').trim()),
+        rows: cleaned.slice(1).map(r => r.map(c => String(c ?? '')))
+      };
+    }
+
+    function detectDelimiter(line) {
+      const candidates = ['|', ';', ',', '\t'];
+      let best = ',', max = 0;
+      for (const d of candidates) {
+        const count = line.split(d).length - 1;
+        if (count > max) { max = count; best = d; }
+      }
+      return best;
+    }
+
+    function splitCsvLine(line, delim) {
+      const res = [];
+      let cell = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQ) {
+          if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cell += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === delim) { res.push(cell); cell = ''; }
+          else cell += ch;
+        }
+      }
+      res.push(cell);
+      return res;
+    }
+
+    function parseDelimitedText(text) {
+      const clean = text.replace(/^\uFEFF/, '');
+      const lines = clean.split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length < 2) throw new Error('File CSV tidak memiliki baris data.');
+      const delim = detectDelimiter(lines[0]);
+      const headers = splitCsvLine(lines[0], delim).map(h => h.trim());
+      const rows = lines.slice(1).map(l => splitCsvLine(l, delim));
+      return { headers, rows };
+    }
+
+    // 3. Logika hapus baris lama yang KD_PAKET (Kolom A) sama + tambah baris baru
+    async function handleFile(file) {
+      try {
+        el('uploadedFileInfo').textContent = file.name;
+        const { headers: newHeaders, rows: newRows } = await parseUploadedFile(file);
+        setProgress(true, 'Mencocokkan KD_PAKET (Kolom A)...', 60);
+
+        const baseHeaders = state.oldHeaders.length > 0 ? state.oldHeaders : newHeaders;
+        const newKeySet = new Set();
+        for (const r of newRows) {
+          const k = normalizeKey(r[0]);
+          if (k) newKeySet.add(k);
+        }
+
+        const keptRows = [];
+        const origins = [];
+        let deletedCount = 0;
+        const deletedKeys = new Set();
+
+        for (const r of state.oldRows) {
+          const k = normalizeKey(r[0]);
+          if (k && newKeySet.has(k)) {
+            deletedCount++;
+            deletedKeys.add(k);
+          } else {
+            keptRows.push(r);
+            origins.push('old');
+          }
+        }
+
+        const colMap = baseHeaders.map(h => {
+          const idx = newHeaders.findIndex(nh => nh.toUpperCase() === h.toUpperCase());
+          return idx;
+        });
+
+        const mappedNewRows = newRows.map(r => {
+          return baseHeaders.map((_, cIdx) => {
+            const srcIdx = colMap[cIdx];
+            if (srcIdx !== -1 && r[srcIdx] !== undefined) return String(r[srcIdx]);
+            if (cIdx < r.length) return String(r[cIdx] ?? '');
+            return '';
+          });
+        });
+
+        state.finalHeaders = baseHeaders;
+        state.finalRows = [...keptRows, ...mappedNewRows];
+        state.finalOrigins = [...origins, ...mappedNewRows.map(() => 'new')];
+
+        el('kpiDeleted').textContent = deletedCount.toLocaleString('id-ID');
+        el('kpiDeletedKeys').textContent = `${deletedKeys.size.toLocaleString('id-ID')} KD_PAKET sama`;
+        el('kpiKept').textContent = keptRows.length.toLocaleString('id-ID');
+        el('kpiNew').textContent = mappedNewRows.length.toLocaleString('id-ID');
+        el('kpiFinal').textContent = state.finalRows.length.toLocaleString('id-ID');
+
+        el('btnReplaceSheet').disabled = state.finalRows.length === 0;
+        renderPreview();
+        setProgress(false);
+        showToast(`Siap! ${deletedCount.toLocaleString('id-ID')} baris lama dihapus, ${mappedNewRows.length.toLocaleString('id-ID')} baris baru ditambahkan.`, 'success');
+      } catch (err) {
+        setProgress(false);
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderPreview() {
+      const thead = el('previewHead');
+      const tbody = el('previewBody');
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+
+      if (state.finalRows.length === 0) {
+        el('emptyState').classList.remove('hidden');
+        return;
+      }
+      el('emptyState').classList.add('hidden');
+
+      const trHead = document.createElement('tr');
+      const thStatus = document.createElement('th');
+      thStatus.className = 'px-3 py-2.5 font-semibold whitespace-nowrap';
+      thStatus.textContent = 'Status';
+      trHead.appendChild(thStatus);
+
+      state.finalHeaders.forEach(h => {
+        const th = document.createElement('th');
+        th.className = 'px-3 py-2.5 font-semibold whitespace-nowrap';
+        th.textContent = h;
+        trHead.appendChild(th);
+      });
+      thead.appendChild(trHead);
+
+      const limit = Math.min(50, state.finalRows.length);
+      for (let i = 0; i < limit; i++) {
+        const isNew = state.finalOrigins[i] === 'new';
+        const tr = document.createElement('tr');
+        tr.className = isNew ? 'bg-emerald-50/50 hover:bg-emerald-50' : 'hover:bg-slate-50';
+
+        const tdStatus = document.createElement('td');
+        tdStatus.className = 'px-3 py-2 whitespace-nowrap';
+        tdStatus.innerHTML = isNew
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800">BARU</span>'
+          : '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-200 text-slate-700">LAMA</span>';
+        tr.appendChild(tdStatus);
+
+        state.finalRows[i].forEach(val => {
+          const td = document.createElement('td');
+          td.className = 'px-3 py-2 whitespace-nowrap text-slate-700';
+          td.textContent = val;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+    }
+
+    // 4. Kirim hasil akhir untuk me-replace sheet PLANO
+    async function replaceSheet() {
+      if (state.finalRows.length === 0) return;
+      const btn = el('btnReplaceSheet');
+      btn.disabled = true;
+      setProgress(true, 'Menulis ulang isi sheet PLANO...', 75);
+
+      const payload = {
+        headers: state.finalHeaders,
+        rows: state.finalRows
+      };
+
+      try {
+        let res;
+        if (IS_GAS_ENV) {
+          res = await new Promise((resolve, reject) => {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).replacePlanoData(payload);
+          });
+        } else {
+          if (!WEB_APP_URL) throw new Error('WEB_APP_URL belum diisi.');
+          const resp = await fetch(WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'replacePlanoData', payload })
+          });
+          res = await resp.json();
+        }
+
+        if (!res || !res.success) {
+          throw new Error(res ? res.error : 'Gagal memperbarui spreadsheet.');
+        }
+
+        setProgress(false);
+        showToast(`Sukses! Sheet PLANO diperbarui (${res.totalRows.toLocaleString('id-ID')} baris).`, 'success');
+        await loadOldPlanoData();
+      } catch (err) {
+        setProgress(false);
+        btn.disabled = false;
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Event bindings
+    el('dropZone').addEventListener('click', () => el('fileInput').click());
+    el('fileInput').addEventListener('change', (e) => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+      e.target.value = '';
+    });
+    el('dropZone').addEventListener('dragover', (e) => {
+      e.preventDefault();
+      el('dropZone').classList.add('border-indigo-500', 'bg-indigo-50/40');
+    });
+    el('dropZone').addEventListener('dragleave', () => {
+      el('dropZone').classList.remove('border-indigo-500', 'bg-indigo-50/40');
+    });
+    el('dropZone').addEventListener('drop', (e) => {
+      e.preventDefault();
+      el('dropZone').classList.remove('border-indigo-500', 'bg-indigo-50/40');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    el('btnReloadOld').addEventListener('click', loadOldPlanoData);
+    el('btnReplaceSheet').addEventListener('click', replaceSheet);
+
+    // Init
+    if (window.lucide) lucide.createIcons();
+    loadOldPlanoData();
+  </script>
+</body>
+</html>
