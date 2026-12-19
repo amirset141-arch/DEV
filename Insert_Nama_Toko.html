@@ -273,7 +273,7 @@
           </div>
           <label for="sel_KECAMATAN" class="block text-[11px] font-semibold text-slate-500 mb-1">Sumber Kolom Sheet1:</label>
           <select id="sel_KECAMATAN" disabled class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-800 disabled:bg-slate-200 disabled:text-slate-400">
-            <option value="KECAMATAN" selected>KECAMATAN</option>
+            <option value="KECAMATAN" selected>KECAMATAN (Auto-Deteksi)</option>
           </select>
         </div>
 
@@ -288,7 +288,7 @@
           </div>
           <label for="sel_KELURAHAN" class="block text-[11px] font-semibold text-slate-500 mb-1">Sumber Kolom Sheet1:</label>
           <select id="sel_KELURAHAN" disabled class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-800 disabled:bg-slate-200 disabled:text-slate-400">
-            <option value="KELURAHAN" selected>KELURAHAN</option>
+            <option value="KELURAHAN" selected>KELURAHAN (Auto-Deteksi)</option>
           </select>
         </div>
       </div>
@@ -379,15 +379,13 @@
 
   <script>
     // =========================================================================
-    // KONFIGURASI GOOGLE SHEETS MASTER TOKO (OPTIMASI 12 KOLOM)
-    // Catatan: Sesuaikan huruf kolom di TQ_QUERY jika di Sheet1 berbeda
-    //          O = KECAMATAN, P = KELURAHAN
+    // KONFIGURASI GOOGLE SHEETS MASTER TOKO
+    // Deteksi kolom KECAMATAN, KELURAHAN, WILAYAH, dll. otomatis dari header
     // =========================================================================
     let SHEET_ID = '1ptGfcVPe3d_4m3SZ8bUvVFYOoLFyiZ1s2OjDzpIenmM';
     let SHEET_GID = '2062428776';
     let SHEET_NAME = 'Sheet1';
-    const TQ_QUERY = encodeURIComponent('select A,B,C,D,E,F,G,H,M,N,O,P');
-    const CACHE_KEY = 'g305_master_sheet1_cache_v8';
+    const CACHE_KEY = 'g305_master_sheet1_cache_v9';
     let masterMap = {};
     let masterCount = 0;
     let dailyWorkbook = null;
@@ -477,7 +475,7 @@
     }
 
     // =========================================================================
-    // 1. LOAD MASTER TOKO DARI GOOGLE SHEETS (CACHE-FIRST + BACKGROUND SYNC)
+    // 1. LOAD MASTER TOKO DARI GOOGLE SHEETS (CACHE-FIRST + AUTO-DETECT HEADER)
     // =========================================================================
     function loadCacheImmediately() {
       try {
@@ -510,6 +508,31 @@
       return -1;
     }
 
+    function detectMasterHeaderIndices(headerRow) {
+      const norm = headerRow.map(h => String(h || '').replace(/^\uFEFF/, '').trim().toUpperCase());
+      const findCol = (aliases, fallbackIdx) => {
+        for (const a of aliases) {
+          const idx = norm.indexOf(a);
+          if (idx !== -1) return idx;
+        }
+        return fallbackIdx;
+      };
+      return {
+        kode: 0,
+        nama: findCol(['NAMA', 'NAMA TOKO', 'NAMA_TOKO', 'TOK_NAME'], 1),
+        asNikNama: findCol(['AS NIK-NAMA', 'AS_NIK_NAMA', 'NIK-NAMA AS'], 2),
+        asNama: findCol(['AS', 'AS_NAMA_LENGKAP', 'NAMA AS', 'ASPV'], 3),
+        asInisial: findCol(['AS INISIAL', 'AS_INISIAL', 'INISIAL AS'], 4),
+        amNikNama: findCol(['AM NIK-NAMA', 'AM_NIK_NAMA', 'NIK-NAMA AM'], 5),
+        amNama: findCol(['AM', 'AM_NAMA_LENGKAP', 'NAMA AM', 'AMGR'], 6),
+        amInisial: findCol(['AM INISIAL', 'AM_INISIAL', 'INISIAL AM'], 7),
+        wil13: findCol(['WILAYAH-13', 'WILAYAH 13', 'WILAYAH_13'], 12),
+        wil9: findCol(['WILAYAH-9', 'WILAYAH 9', 'WILAYAH_9'], 13),
+        kecamatan: findCol(['KECAMATAN', 'KEC', 'NAMA KECAMATAN', 'KEC_NAME'], 14),
+        kelurahan: findCol(['KELURAHAN', 'KEL', 'DESA', 'KELURAHAN/DESA', 'NAMA KELURAHAN', 'KEL_NAME'], 15)
+      };
+    }
+
     async function loadMasterFromGoogleSheets(isManualRefresh = false) {
       const badge = document.getElementById('masterBadge');
       const errBox = document.getElementById('masterErrorBox');
@@ -521,40 +544,37 @@
       }
       errBox.classList.add('hidden');
 
-      const gvizUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${SHEET_GID}&tq=${TQ_QUERY}`;
+      const gvizUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&gid=${SHEET_GID}`;
       const exportCsvUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
 
       let parsedAoa = null;
-      let usedFastQuery = false;
 
       try {
-        const resp = await fetch(`${gvizUrl}&t=${Date.now()}`);
+        const resp = await fetch(`${exportCsvUrl}&t=${Date.now()}`);
         if (resp.ok) {
           const text = await resp.text();
           if (text && !text.trim().startsWith('<!DOCTYPE html')) {
             const aoa = parseCsvFast(text);
             if (findMasterHeaderRow(aoa) !== -1) {
               parsedAoa = aoa;
-              usedFastQuery = true;
             }
           }
         }
       } catch (err) {
-        console.warn('Fast GVIZ fetch gagal, beralih ke fallback export:', err);
+        console.warn('Export CSV fetch gagal, beralih ke fallback GVIZ:', err);
       }
 
       if (!parsedAoa) {
         try {
-          const resp = await fetch(`${exportCsvUrl}&t=${Date.now()}`);
+          const resp = await fetch(`${gvizUrl}&t=${Date.now()}`);
           if (resp.ok) {
             const text = await resp.text();
             if (text && !text.trim().startsWith('<!DOCTYPE html')) {
               parsedAoa = parseCsvFast(text);
-              usedFastQuery = false;
             }
           }
         } catch (err) {
-          console.warn('Fallback export CSV gagal:', err);
+          console.warn('Fallback GVIZ CSV gagal:', err);
         }
       }
 
@@ -583,6 +603,8 @@
           return;
         }
 
+        const idx = detectMasterHeaderIndices(parsedAoa[headerIdx]);
+
         const clean = (v) => {
           const s = String(v ?? '').trim();
           return (s === '#N/A' || s === '-') ? '' : s;
@@ -591,29 +613,24 @@
         const newMap = {};
         let count = 0;
 
-        const idxWil13 = usedFastQuery ? 8 : 12;
-        const idxWil9 = usedFastQuery ? 9 : 13;
-        const idxKecamatan = usedFastQuery ? 10 : 14;
-        const idxKelurahan = usedFastQuery ? 11 : 15;
-
         for (let r = headerIdx + 1; r < parsedAoa.length; r++) {
           const row = parsedAoa[r];
           if (!row) continue;
-          const kode = String(row[0] || '').trim().toUpperCase();
+          const kode = String(row[idx.kode] || '').trim().toUpperCase();
           if (!kode) continue;
 
           newMap[kode] = {
-            NAMA: clean(row[1]),
-            AS_NIK_NAMA: clean(row[2]),
-            AS_NAMA_LENGKAP: clean(row[3]),
-            AS_INISIAL: clean(row[4]),
-            AM_NIK_NAMA: clean(row[5]),
-            AM_NAMA_LENGKAP: clean(row[6]),
-            AM_INISIAL: clean(row[7]),
-            WILAYAH_13: clean(row[idxWil13]),
-            WILAYAH_9: clean(row[idxWil9]),
-            KECAMATAN: clean(row[idxKecamatan]),
-            KELURAHAN: clean(row[idxKelurahan])
+            NAMA: clean(row[idx.nama]),
+            AS_NIK_NAMA: clean(row[idx.asNikNama]),
+            AS_NAMA_LENGKAP: clean(row[idx.asNama]),
+            AS_INISIAL: clean(row[idx.asInisial]),
+            AM_NIK_NAMA: clean(row[idx.amNikNama]),
+            AM_NAMA_LENGKAP: clean(row[idx.amNama]),
+            AM_INISIAL: clean(row[idx.amInisial]),
+            WILAYAH_13: clean(row[idx.wil13]),
+            WILAYAH_9: clean(row[idx.wil9]),
+            KECAMATAN: clean(row[idx.kecamatan]),
+            KELURAHAN: clean(row[idx.kelurahan])
           };
           count++;
         }
@@ -689,7 +706,6 @@
       badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
 
       try {
-        // 1. Coba unduh sebagai .xlsx agar seluruh daftar sheet otomatis terdeteksi
         const exportXlsxUrl = `https://docs.google.com/spreadsheets/d/${targetId}/export?format=xlsx&t=${Date.now()}`;
         const resp = await fetch(exportXlsxUrl);
 
@@ -713,7 +729,6 @@
           }
         }
 
-        // 2. Fallback ke CSV jika export xlsx diblokir
         let csvUrl = `https://docs.google.com/spreadsheets/d/${targetId}/gviz/tq?tqx=out:csv`;
         if (targetGid) csvUrl += `&gid=${encodeURIComponent(targetGid)}`;
         const csvResp = await fetch(`${csvUrl}&t=${Date.now()}`);
@@ -956,7 +971,6 @@
       let rawAoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
       const origMerges = ws['!merges'] || [];
 
-      // Pangkas baris kosong di bagian paling bawah (mencegah error "Too many properties to enumerate")
       while (rawAoa.length > 0 && rawAoa[rawAoa.length - 1].every(cell => String(cell ?? '').trim() === '')) {
         rawAoa.pop();
       }
@@ -966,7 +980,6 @@
         return;
       }
 
-      // Cari batas kolom paling kanan yang benar-benar berisi data
       let maxCol = 0;
       rawAoa.forEach(row => {
         for (let c = row.length - 1; c >= 0; c--) {
@@ -1003,7 +1016,6 @@
 
       const existingCols = detectExistingMasterCols(rawAoa, headerRowIdx);
 
-      // Update indikator badge "Ada di Kolom X" pada kartu kolom
       const foundLabels = [];
       colConfigs.forEach(cfg => {
         const tagEl = document.getElementById(cfg.tag);
@@ -1032,7 +1044,6 @@
         populatePositionDropdown(rawAoa, headerRowIdx, kdtkColIdx, existingCols.NAMA);
       }
 
-      // Cari baris awal data toko (melewati sub-header jika ada)
       let dataStartIdx = headerRowIdx + 1;
       while (dataStartIdx < rawAoa.length) {
         const cellVal = String(rawAoa[dataStartIdx][kdtkColIdx] || '').trim().toUpperCase();
@@ -1125,7 +1136,6 @@
         newAoa.push(row);
       }
 
-      // Sesuaikan merge cells Excel (abaikan merge di luar batas baris/kolom aktif)
       const maxValidRow = newAoa.length - 1;
       const maxValidCol = (newAoa[headerRowIdx] ? newAoa[headerRowIdx].length : 1) - 1;
       const newMerges = [];
@@ -1283,7 +1293,6 @@
 
         const totalCols = aoa[0] ? aoa[0].length : 0;
 
-        // Styling khusus baris header saja (cepat & bebas beban memori)
         for (let R = 0; R < dataStartIdx; ++R) {
           for (let C = 0; C < totalCols; ++C) {
             const addr = XLSX.utils.encode_cell({ r: R, c: C });
@@ -1316,7 +1325,6 @@
           }
         }
 
-        // Format tanggal pada sel data jika ada
         for (let R = dataStartIdx; R < aoa.length; ++R) {
           for (let C = 0; C < totalCols; ++C) {
             if (aoa[R][C] instanceof Date) {
@@ -1401,7 +1409,6 @@
           throw new Error((res && res.error) ? res.error : 'Action updateSheetData belum ditambahkan di Code.gs');
         }
       } catch (err) {
-        // Fallback: salin ke clipboard jika Apps Script belum diperbarui / gagal diakses
         const tsvContent = safeRows.map(row =>
           row.map(v => String(v).replace(/[\t\r\n]+/g, ' ').trim()).join('\t')
         ).join('\n');
