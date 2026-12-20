@@ -112,7 +112,7 @@
           </div>
           <p class="text-sm font-bold text-brand-500">Klik atau seret file Excel / CSV ke sini</p>
           <p class="text-xs text-slate-500 mt-1">
-            Mendukung header bertingkat maupun tabel biasa dengan kolom <span class="font-semibold">KDTK</span> / <span class="font-semibold">TOKO</span> / <span class="font-semibold">SHOP</span> / <span class="font-semibold">TOK_CODE</span> / <span class="font-semibold">KODE_TOKO</span>
+            Mendukung header bertingkat maupun tabel biasa dengan kolom <span class="font-semibold">KDTK</span> / <span class="font-semibold">TOKO</span> / <span class="font-semibold">SHOP</span> / <span class="font-semibold">TOK_CODE</span> / <span class="font-semibold">KODE_TOKO</span> / <span class="font-semibold">KD_TOKO</span>
           </p>
         </div>
 
@@ -385,7 +385,7 @@
     let SHEET_ID = '1ptGfcVPe3d_4m3SZ8bUvVFYOoLFyiZ1s2OjDzpIenmM';
     let SHEET_GID = '2062428776';
     let SHEET_NAME = 'Sheet1';
-    const CACHE_KEY = 'g305_master_sheet1_cache_v9';
+    const CACHE_KEY = 'g305_master_sheet1_cache_v11';
     let masterMap = {};
     let masterCount = 0;
     let dailyWorkbook = null;
@@ -497,7 +497,7 @@
     }
 
     function findMasterHeaderRow(aoa) {
-      const validHeaders = ['TOKO', 'KDTK', 'KODE TOKO', 'KODE_TOKO', 'SHOP', 'TOK_CODE'];
+      const validHeaders = ['TOKO', 'KDTK', 'KODE TOKO', 'KODE_TOKO', 'KD_TOKO', 'SHOP', 'TOK_CODE'];
       for (let r = 0; r < Math.min(15, aoa.length); r++) {
         const rawCell = (aoa[r] && aoa[r][0] !== undefined) ? String(aoa[r][0]) : '';
         const colA = rawCell.replace(/^\uFEFF/, '').trim().toUpperCase();
@@ -508,11 +508,28 @@
       return -1;
     }
 
-    function detectMasterHeaderIndices(headerRow) {
-      const norm = headerRow.map(h => String(h || '').replace(/^\uFEFF/, '').trim().toUpperCase());
+    function detectMasterHeaderIndices(headerRow, topHeaderRow = []) {
+      const rawNorm = headerRow.map(h => String(h || '').replace(/^\uFEFF/, '').trim().toUpperCase());
+      const topNorm = (topHeaderRow || []).map(h => String(h || '').replace(/^\uFEFF/, '').trim().toUpperCase());
+      const compactRaw = rawNorm.map(h => h.replace(/[\s\-_]+/g, ''));
+      const compactTop = topNorm.map(h => h.replace(/[\s\-_]+/g, ''));
       const findCol = (aliases, fallbackIdx) => {
         for (const a of aliases) {
-          const idx = norm.indexOf(a);
+          const idx = topNorm.indexOf(a);
+          if (idx !== -1) return idx;
+        }
+        for (const a of aliases) {
+          const idx = rawNorm.indexOf(a);
+          if (idx !== -1) return idx;
+        }
+        for (const a of aliases) {
+          const ca = a.replace(/[\s\-_]+/g, '');
+          const idx = compactTop.indexOf(ca);
+          if (idx !== -1) return idx;
+        }
+        for (const a of aliases) {
+          const ca = a.replace(/[\s\-_]+/g, '');
+          const idx = compactRaw.indexOf(ca);
           if (idx !== -1) return idx;
         }
         return fallbackIdx;
@@ -526,10 +543,10 @@
         amNikNama: findCol(['AM NIK-NAMA', 'AM_NIK_NAMA', 'NIK-NAMA AM'], 5),
         amNama: findCol(['AM', 'AM_NAMA_LENGKAP', 'NAMA AM', 'AMGR'], 6),
         amInisial: findCol(['AM INISIAL', 'AM_INISIAL', 'INISIAL AM'], 7),
-        wil13: findCol(['WILAYAH-13', 'WILAYAH 13', 'WILAYAH_13'], 12),
-        wil9: findCol(['WILAYAH-9', 'WILAYAH 9', 'WILAYAH_9'], 13),
-        kecamatan: findCol(['KECAMATAN', 'KEC', 'NAMA KECAMATAN', 'KEC_NAME'], 14),
-        kelurahan: findCol(['KELURAHAN', 'KEL', 'DESA', 'KELURAHAN/DESA', 'NAMA KELURAHAN', 'KEL_NAME'], 15)
+        wil13: findCol(['WILAYAH-13', 'WILAYAH 13', 'WILAYAH_13', 'WILAYAH13', 'WIL-13', 'WIL 13', 'WIL_13', 'WIL13'], 13),
+        wil9: findCol(['WILAYAH-9', 'WILAYAH 9', 'WILAYAH_9', 'WILAYAH9', 'WIL-9', 'WIL 9', 'WIL_9', 'WIL9'], 14),
+        kecamatan: findCol(['KECAMATAN', 'KEC', 'NAMA KECAMATAN', 'KEC_NAME'], 15),
+        kelurahan: findCol(['KELURAHAN', 'KEL', 'DESA', 'KELURAHAN/DESA', 'NAMA KELURAHAN', 'KEL_NAME'], 16)
       };
     }
 
@@ -603,8 +620,8 @@
           return;
         }
 
-        const idx = detectMasterHeaderIndices(parsedAoa[headerIdx]);
-
+        const topHeaderRow = headerIdx > 0 ? parsedAoa[headerIdx - 1] : [];
+        const idx = detectMasterHeaderIndices(parsedAoa[headerIdx], topHeaderRow);
         const clean = (v) => {
           const s = String(v ?? '').trim();
           return (s === '#N/A' || s === '-') ? '' : s;
@@ -993,7 +1010,7 @@
         rawAoa = rawAoa.map(row => row.slice(0, maxCol));
       }
 
-      const kdtkHeaders = ['KDTK', 'SHOP', 'KODE TOKO', 'KODE_TOKO', 'TOKO', 'TOK_CODE'];
+      const kdtkHeaders = ['KDTK', 'SHOP', 'KODE TOKO', 'KODE_TOKO', 'KD_TOKO', 'TOKO', 'TOK_CODE'];
       let headerRowIdx = 0;
       let kdtkColIdx = -1;
 
@@ -1010,7 +1027,7 @@
       }
 
       if (kdtkColIdx === -1) {
-        showToast('Kolom <strong>KDTK / TOKO / SHOP / TOK_CODE / KODE_TOKO</strong> tidak ditemukan pada 10 baris pertama file yang diupload!', 'error');
+        showToast('Kolom <strong>KDTK / TOKO / SHOP / TOK_CODE / KODE_TOKO / KD_TOKO</strong> tidak ditemukan pada 10 baris pertama file yang diupload!', 'error');
         return;
       }
 
