@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pencarian NIK - Users</title>
+  <!-- Memuat Tailwind CSS untuk desain responsif dan modern -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 md:p-8 font-sans min-h-screen">
+
+  <div class="max-w-3xl mx-auto">
+    <!-- Header & Search Box -->
+    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <div>
+          <h1 class="text-lg font-bold text-slate-900">Pencarian Data User</h1>
+          <p class="text-xs text-slate-500">Cari berdasarkan NIK, Nama, atau Divisi (Live Google Sheets)</p>
+        </div>
+        <button onclick="loadData()" id="btn-refresh" class="self-start sm:self-center text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition cursor-pointer">
+          🔄 Muat Ulang
+        </button>
+      </div>
+
+      <!-- Input Pencarian -->
+      <div class="relative">
+        <input 
+          type="text" 
+          id="search-input" 
+          oninput="filterTable()" 
+          placeholder="Ketik NIK, Nama, atau Divisi..." 
+          class="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
+          disabled
+        />
+        <span class="absolute left-3.5 top-2.5 text-slate-400">🔍</span>
+      </div>
+
+      <!-- Baris Status & Jumlah Data -->
+      <div class="mt-2.5 flex items-center justify-between text-xs text-slate-500">
+        <span id="status-text">Menghubungkan ke Google Sheets...</span>
+        <span id="count-text" class="font-semibold text-slate-700"></span>
+      </div>
+    </div>
+
+    <!-- Tabel Hasil Pencarian -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto max-h-[65vh]">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 text-xs uppercase sticky top-0 border-b border-slate-200">
+            <tr>
+              <th class="py-3 px-4 font-bold">NIK</th>
+              <th class="py-3 px-4 font-bold">Nama</th>
+              <th class="py-3 px-4 font-bold">Divisi</th>
+              <th class="py-3 px-4 font-bold text-right w-24">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+            <tr>
+              <td colspan="4" class="py-8 text-center text-slate-400 text-xs">
+                Sedang mengambil data...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi Copy -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    ✅ NIK berhasil disalin!
+  </div>
+
+  <script>
+    // Konfigurasi Google Spreadsheet
+    const SPREADSHEET_ID = '1odhj1mj_ZiyaXX2SRqMKq3Mrno1CzAkjGlRTAFLrVDo';
+    const SHEET_NAME = 'Users';
+
+    let allUsers = [];
+    let toastTimeout;
+
+    /**
+     * Memuat data langsung dari Google Sheets menggunakan JSONP (tanpa Code.gs & bebas CORS)
+     */
+    function loadData() {
+      const statusText = document.getElementById('status-text');
+      const searchInput = document.getElementById('search-input');
+      const btnRefresh = document.getElementById('btn-refresh');
+
+      statusText.innerText = 'Memuat data dari Google Sheets...';
+      searchInput.disabled = true;
+      btnRefresh.disabled = true;
+
+      // Hapus script JSONP lama jika ada
+      const oldScript = document.getElementById('gviz-script');
+      if (oldScript) oldScript.remove();
+
+      const callbackName = 'handleGvizResponse';
+      // Mengambil kolom A (NIK), B (Nama), dan D (Divisi) saja menggunakan query gviz
+      const query = encodeURIComponent('SELECT A, B, D');
+      const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=${encodeURIComponent(SHEET_NAME)}&tq=${query}&tqx=out:json;responseHandler:${callbackName}`;
+
+      const script = document.createElement('script');
+      script.id = 'gviz-script';
+      script.src = url;
+      script.onerror = () => {
+        btnRefresh.disabled = false;
+        statusText.innerText = 'Gagal terhubung ke Google Sheets';
+        renderError('Pastikan Google Sheets sudah diatur ke "Anyone with the link can view" (Siapa saja yang memiliki link dapat melihat).');
+      };
+
+      document.body.appendChild(script);
+    }
+
+    /**
+     * Callback otomatis yang dipanggil oleh respons Google Visualization API
+     */
+    window.handleGvizResponse = function(response) {
+      const statusText = document.getElementById('status-text');
+      const searchInput = document.getElementById('search-input');
+      const btnRefresh = document.getElementById('btn-refresh');
+
+      btnRefresh.disabled = false;
+
+      if (!response || response.status === 'error') {
+        statusText.innerText = 'Gagal memuat data';
+        const errMsg = response && response.errors && response.errors[0]
+          ? response.errors[0].detailed_message || response.errors[0].message
+          : 'Pastikan nama sheet adalah "Users" dan akses berbagi dibuka untuk umum.';
+        renderError(errMsg);
+        return;
+      }
+
+      const rows = response.table && response.table.rows ? response.table.rows : [];
+      
+      allUsers = rows
+        .map(r => {
+          const c = r.c || [];
+          const nik = c[0] && c[0].v != null ? String(c[0].f || c[0].v).trim() : '';
+          const nama = c[1] && c[1].v != null ? String(c[1].f || c[1].v).trim() : '';
+          const divisi = c[2] && c[2].v != null ? String(c[2].f || c[2].v).trim() : '';
+          return { nik, nama, divisi };
+        })
+        // Abaikan baris kosong atau baris header jika terbaca ganda
+        .filter(u => (u.nik !== '' || u.nama !== '') && u.nik.toLowerCase() !== 'nik');
+
+      searchInput.disabled = false;
+      statusText.innerText = 'Data siap dicari';
+      filterTable();
+      searchInput.focus();
+    };
+
+    /**
+     * Memfilter data tabel berdasarkan kata kunci pencarian
+     */
+    function filterTable() {
+      const keyword = document.getElementById('search-input').value.toLowerCase().trim();
+      
+      const filtered = keyword === '' 
+        ? allUsers 
+        : allUsers.filter(u => 
+            u.nik.toLowerCase().includes(keyword) || 
+            u.nama.toLowerCase().includes(keyword) || 
+            u.divisi.toLowerCase().includes(keyword)
+          );
+
+      renderRows(filtered);
+      document.getElementById('count-text').innerText = `Menampilkan ${filtered.length} dari ${allUsers.length} user`;
+    }
+
+    /**
+     * Merender baris data ke dalam tabel HTML
+     */
+    function renderRows(rows) {
+      const tbody = document.getElementById('table-body');
+      
+      if (rows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="py-8 text-center text-slate-400 text-sm">
+              Data tidak ditemukan.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(u => `
+        <tr class="hover:bg-blue-50/50 transition">
+          <td class="py-2.5 px-4 font-mono text-xs sm:text-sm font-medium text-slate-900 whitespace-nowrap">${escapeHtml(u.nik)}</td>
+          <td class="py-2.5 px-4 text-slate-800">${escapeHtml(u.nama)}</td>
+          <td class="py-2.5 px-4 whitespace-nowrap">
+            <span class="inline-block bg-slate-100 text-slate-700 text-xs font-semibold px-2.5 py-0.5 rounded-md">
+              ${escapeHtml(u.divisi || '-')}
+            </span>
+          </td>
+          <td class="py-2.5 px-4 text-right whitespace-nowrap">
+            <button 
+              onclick="copyNik(this, '${escapeAttr(u.nik)}')" 
+              title="Salin NIK ${escapeAttr(u.nik)}"
+              class="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-200 hover:border-blue-600 text-xs font-medium px-2.5 py-1 rounded-md transition cursor-pointer">
+              📋 Copy
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    /**
+     * Menyalin NIK ke clipboard menggunakan execCommand (aman untuk iframe & Google Sites)
+     */
+    function copyNik(btnElement, nik) {
+      if (!nik) return;
+
+      const onSuccess = () => {
+        const originalHTML = btnElement.innerHTML;
+        btnElement.innerHTML = '✓ Copied';
+        btnElement.classList.remove('bg-blue-50', 'text-blue-600', 'border-blue-200');
+        btnElement.classList.add('bg-emerald-600', 'text-white', 'border-emerald-600');
+
+        showToast(`NIK ${nik} berhasil disalin!`);
+
+        setTimeout(() => {
+          btnElement.innerHTML = originalHTML;
+          btnElement.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-600');
+          btnElement.classList.add('bg-blue-50', 'text-blue-600', 'border-blue-200');
+        }, 1500);
+      };
+
+      const textarea = document.createElement('textarea');
+      textarea.value = nik;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        onSuccess();
+      } catch (err) {
+        showToast('Gagal menyalin NIK', true);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    /**
+     * Menampilkan notifikasi toast di pojok kanan bawah
+     */
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.innerText = (isError ? '⚠️ ' : '✅ ') + msg;
+      toast.classList.remove('opacity-0', 'bg-slate-900', 'bg-rose-600');
+      toast.classList.add(isError ? 'bg-rose-600' : 'bg-slate-900');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2000);
+    }
+
+    /**
+     * Menampilkan pesan error di dalam tabel
+     */
+    function renderError(msg) {
+      document.getElementById('table-body').innerHTML = `
+        <tr>
+          <td colspan="4" class="py-6 px-4 text-center text-rose-600 text-sm">
+            Error: ${escapeHtml(msg)}
+          </td>
+        </tr>
+      `;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function escapeAttr(text) {
+      return String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // Jalankan pemuatan data saat halaman selesai dimuat
+    window.onload = loadData;
+  </script>
+</body>
+</html>

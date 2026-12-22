@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pencarian Alamat IP - Usulan Online</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar halus untuk tabel dan pill filter */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen p-3 sm:p-6 md:p-8">
+
+  <div class="max-w-5xl mx-auto space-y-4 sm:space-y-5">
+
+    <!-- Header & Kontrol Utama -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Pencarian Alamat IP</h1>
+            <div class="flex flex-wrap items-center gap-2 mt-1">
+              <span class="text-xs sm:text-sm text-slate-500">Sheet IP &bull; Usulan Online</span>
+              <!-- Indikator Status Koneksi -->
+              <span id="status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                <span id="status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                <span id="status-label">Lokal</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <button
+            id="btn-export"
+            onclick="exportToCsv()"
+            title="Unduh data hasil filter dalam format CSV"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 hover:border-slate-400 active:scale-[0.98] transition cursor-pointer shadow-xs"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Ekspor CSV
+          </button>
+
+          <button
+            id="btn-refresh"
+            onclick="syncFromGoogleSheets()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl active:scale-[0.98] transition cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <span id="refresh-icon" class="inline-block">🔄</span>
+            <span id="refresh-text">Muat Ulang</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kotak Pencarian Instan -->
+      <div class="mt-5 relative">
+        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+        </div>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Ketik SUB DEPT, NAMA, atau alamat IP..."
+          autocomplete="off"
+          class="w-full pl-11 pr-10 py-3 text-sm sm:text-base bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition placeholder:text-slate-400"
+        />
+        <button
+          id="btn-clear-search"
+          onclick="clearSearch()"
+          title="Hapus pencarian"
+          class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Quick Filter Pills SUB DEPT -->
+      <div class="mt-4">
+        <div id="filter-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <!-- Pills diisi otomatis oleh JavaScript -->
+        </div>
+      </div>
+
+      <!-- Info Counter & Peringatan Duplikat -->
+      <div class="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="count-text" class="font-medium text-slate-700">Menampilkan 0 dari 0 IP</span>
+          <span id="duplicate-summary" class="hidden inline-flex items-center gap-1 text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md font-medium">
+            <!-- Diisi otomatis jika ada IP duplikat -->
+          </span>
+        </div>
+        <span id="sync-note" class="text-slate-400 text-[11px] sm:text-xs">Siap digunakan</span>
+      </div>
+    </div>
+
+    <!-- Tabel Hasil Pencarian -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto max-h-[68vh] custom-scrollbar">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-100/90 backdrop-blur-xs text-slate-600 text-[11px] sm:text-xs uppercase tracking-wider sticky top-0 z-10 border-b border-slate-200">
+            <tr>
+              <th class="py-3.5 px-4 font-bold w-12 text-center hidden sm:table-cell">No</th>
+              <th class="py-3.5 px-4 font-bold">SUB DEPT</th>
+              <th class="py-3.5 px-4 font-bold">NAMA</th>
+              <th class="py-3.5 px-4 font-bold">IP</th>
+              <th class="py-3.5 px-4 font-bold text-right w-28">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+            <!-- Baris data diisi oleh JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 flex items-center gap-2 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 translate-y-2 pointer-events-none transition-all duration-200"
+  >
+    <span id="toast-icon">✅</span>
+    <span id="toast-msg">IP berhasil disalin!</span>
+  </div>
+
+  <script>
+    /**
+     * KONFIGURASI GOOGLE SPREADSHEET
+     */
+    const SPREADSHEET_ID = '1odhj1mj_ZiyaXX2SRqMKq3Mrno1CzAkjGlRTAFLrVDo';
+    const SHEET_NAME = 'IP';
+
+    /**
+     * DATA FALLBACK / AWAL (30 BARIS)
+     * Digunakan langsung saat pertama kali dimuat atau jika sandbox pratinjau memblokir koneksi luar.
+     */
+    const FALLBACK_DATA = [
+      { subDept: 'SOC', nama: 'HILMI', ip: '192.168.174.22' },
+      { subDept: 'SOC', nama: 'SGK', ip: '192.168.174.36' },
+      { subDept: 'PROVITY', nama: 'AMR', ip: '192.168.174.87' },
+      { subDept: 'PROVITY', nama: 'ZAKI', ip: '192.168.174.19' },
+      { subDept: 'PROVITY', nama: 'UDIN', ip: '192.168.174.14' },
+      { subDept: 'PROVITY', nama: 'HADI', ip: '192.168.174.78' },
+      { subDept: 'PROVITY', nama: 'ONI', ip: '192.168.174.33' },
+      { subDept: 'PROVITY', nama: 'VIQO', ip: '192.168.174.4' },
+      { subDept: 'PROVITY', nama: 'NINO', ip: '192.168.174.5' },
+      { subDept: 'TENANT', nama: 'MSP', ip: '192.168.174.12' },
+      { subDept: 'TENANT', nama: 'ADIT', ip: '192.168.174.11' },
+      { subDept: 'TENANT', nama: 'LUKMAN', ip: '192.168.174.16' },
+      { subDept: 'TENANT', nama: 'SAIFUL', ip: '192.168.174.13' },
+      { subDept: 'PRONAS', nama: 'MIDA', ip: '192.168.174.24' },
+      { subDept: 'PRONAS', nama: 'IRSYAT', ip: '192.168.174.21' },
+      { subDept: 'PRONAS', nama: 'DHANI', ip: '192.168.174.32' },
+      { subDept: 'PRONAS', nama: 'SAI', ip: '192.168.174.15' },
+      { subDept: 'PROLOK', nama: 'NDS', ip: '192.168.174.176' },
+      { subDept: 'PROLOK', nama: 'MPT', ip: '192.168.174.36' },
+      { subDept: 'PROLOK', nama: 'ITA', ip: '192.168.174.20' },
+      { subDept: 'PROLOK', nama: 'JINNI', ip: '192.168.174.18' },
+      { subDept: 'PRIMA', nama: 'DNK', ip: '192.168.174.35' },
+      { subDept: 'PRIMA', nama: 'CACA', ip: '192.168.174.161' },
+      { subDept: 'PRIMA', nama: 'DAYAT', ip: '192.168.174.10' },
+      { subDept: 'PRIMA', nama: 'AGUS', ip: '192.168.174.86' },
+      { subDept: 'PRIMA', nama: 'NURHADI', ip: '192.168.174.173' },
+      { subDept: 'PRIMA', nama: 'DEWI', ip: '192.168.174.81' },
+      { subDept: 'KLIK', nama: 'VNY', ip: '192.168.174.89' },
+      { subDept: 'KLIK', nama: 'VICKY', ip: '192.168.174.84' },
+      { subDept: 'KLIK', nama: 'LINDA', ip: '192.168.174.83' }
+    ];
+
+    // Daftar warna badge unik untuk tiap SUB DEPT
+    const DEPT_COLORS = {
+      'SOC':     'bg-rose-50 text-rose-700 border-rose-200',
+      'PROVITY': 'bg-blue-50 text-blue-700 border-blue-200',
+      'TENANT':  'bg-emerald-50 text-emerald-700 border-emerald-200',
+      'PRONAS':  'bg-amber-50 text-amber-700 border-amber-200',
+      'PROLOK':  'bg-purple-50 text-purple-700 border-purple-200',
+      'PRIMA':   'bg-cyan-50 text-cyan-700 border-cyan-200',
+      'KLIK':    'bg-indigo-50 text-indigo-700 border-indigo-200'
+    };
+
+    // Urutan default filter pills
+    const DEFAULT_DEPTS = ['SOC', 'PROVITY', 'TENANT', 'PRONAS', 'PROLOK', 'PRIMA', 'KLIK'];
+
+    // State aplikasi
+    let allData = [...FALLBACK_DATA];
+    let filteredData = [...FALLBACK_DATA];
+    let activeDept = 'SEMUA';
+    let ipDuplicateMap = {}; // Menyimpan peta { '192.168.174.36': ['SGK (SOC)', 'MPT (PROLOK)'] }
+    let debounceTimer = null;
+    let toastTimer = null;
+    let jsonpCounter = 0;
+
+    // Referensi elemen DOM
+    const elSearchInput = document.getElementById('search-input');
+    const elClearSearch = document.getElementById('btn-clear-search');
+    const elFilterPills = document.getElementById('filter-pills');
+    const elTableBody = document.getElementById('table-body');
+    const elCountText = document.getElementById('count-text');
+    const elDuplicateSummary = document.getElementById('duplicate-summary');
+    const elStatusBadge = document.getElementById('status-badge');
+    const elStatusDot = document.getElementById('status-dot');
+    const elStatusLabel = document.getElementById('status-label');
+    const elSyncNote = document.getElementById('sync-note');
+    const elBtnRefresh = document.getElementById('btn-refresh');
+    const elRefreshIcon = document.getElementById('refresh-icon');
+    const elRefreshText = document.getElementById('refresh-text');
+    const elToast = document.getElementById('toast');
+    const elToastIcon = document.getElementById('toast-icon');
+    const elToastMsg = document.getElementById('toast-msg');
+
+    /**
+     * Menghitung dan memetakan alamat IP yang duplikat di seluruh dataset
+     */
+    function analyzeDuplicates(data) {
+      const grouped = {};
+      data.forEach(item => {
+        const ip = (item.ip || '').trim();
+        if (!ip) return;
+        if (!grouped[ip]) grouped[ip] = [];
+        grouped[ip].push(`${item.nama} (${item.subDept})`);
+      });
+
+      ipDuplicateMap = {};
+      let dupIpCount = 0;
+      Object.keys(grouped).forEach(ip => {
+        if (grouped[ip].length > 1) {
+          ipDuplicateMap[ip] = grouped[ip];
+          dupIpCount++;
+        }
+      });
+
+      if (dupIpCount > 0) {
+        const dupList = Object.keys(ipDuplicateMap).join(', ');
+        elDuplicateSummary.classList.remove('hidden');
+        elDuplicateSummary.innerHTML = `⚠️ ${dupIpCount} IP duplikat terdeteksi: <span class="font-mono font-semibold">${escapeHtml(dupList)}</span>`;
+      } else {
+        elDuplicateSummary.classList.add('hidden');
+        elDuplicateSummary.innerHTML = '';
+      }
+    }
+
+    /**
+     * Merender Quick Filter Pills berdasarkan SUB DEPT dengan counter real-time
+     */
+    function renderFilterPills() {
+      const counts = { SEMUA: allData.length };
+      const deptSet = new Set(DEFAULT_DEPTS);
+
+      allData.forEach(item => {
+        const dept = (item.subDept || '').trim().toUpperCase();
+        if (!dept) return;
+        deptSet.add(dept);
+        counts[dept] = (counts[dept] || 0) + 1;
+      });
+
+      const depts = ['SEMUA', ...Array.from(deptSet)];
+
+      elFilterPills.innerHTML = depts.map(dept => {
+        const isActive = activeDept === dept;
+        const count = counts[dept] || 0;
+        const label = dept === 'SEMUA' ? 'Semua' : dept;
+
+        const baseClasses = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer border';
+        const activeClasses = 'bg-blue-600 text-white border-blue-600 shadow-xs';
+        const inactiveClasses = 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900';
+
+        const badgeActive = 'bg-blue-500/80 text-white';
+        const badgeInactive = 'bg-slate-200/80 text-slate-600';
+
+        return `
+          <button
+            onclick="selectDept('${escapeAttr(dept)}')"
+            class="${baseClasses} ${isActive ? activeClasses : inactiveClasses}"
+          >
+            <span>${escapeHtml(label)}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold ${isActive ? badgeActive : badgeInactive}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Menangani klik pada pill filter SUB DEPT
+     */
+    function selectDept(dept) {
+      activeDept = dept;
+      renderFilterPills();
+      applyFilters();
+    }
+
+    /**
+     * Menerapkan filter berdasarkan pill SUB DEPT aktif dan kata kunci pencarian
+     */
+    function applyFilters() {
+      const keyword = elSearchInput.value.toLowerCase().trim();
+
+      if (keyword.length > 0) {
+        elClearSearch.classList.remove('hidden');
+      } else {
+        elClearSearch.classList.add('hidden');
+      }
+
+      filteredData = allData.filter(item => {
+        const deptMatch = activeDept === 'SEMUA' || (item.subDept || '').toUpperCase() === activeDept;
+        if (!deptMatch) return false;
+
+        if (!keyword) return true;
+
+        const tokens = keyword.split(/\s+/);
+        const haystack = `${item.subDept} ${item.nama} ${item.ip}`.toLowerCase();
+        return tokens.every(tok => haystack.includes(tok));
+      });
+
+      renderTable(filteredData);
+      elCountText.textContent = `Menampilkan ${filteredData.length} dari ${allData.length} IP`;
+    }
+
+    /**
+     * Menghapus teks pada kotak pencarian
+     */
+    function clearSearch() {
+      elSearchInput.value = '';
+      elSearchInput.focus();
+      applyFilters();
+    }
+
+    /**
+     * Mengambil class warna badge berdasarkan SUB DEPT
+     */
+    function getDeptBadgeClass(dept) {
+      const key = (dept || '').toUpperCase();
+      return DEPT_COLORS[key] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    /**
+     * Merender baris tabel hasil pencarian
+     */
+    function renderTable(rows) {
+      if (rows.length === 0) {
+        elTableBody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-12 px-4 text-center">
+              <div class="inline-flex flex-col items-center gap-2 text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                </svg>
+                <p class="text-sm font-medium text-slate-600">Data tidak ditemukan</p>
+                <p class="text-xs">Coba ubah kata kunci pencarian atau pilih filter SUB DEPT lain.</p>
+              </div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      elTableBody.innerHTML = rows.map((item, idx) => {
+        const ip = (item.ip || '').trim();
+        const isDuplicate = Boolean(ipDuplicateMap[ip]);
+        const dupUsers = isDuplicate
+          ? ipDuplicateMap[ip].filter(u => !u.startsWith(`${item.nama} (`)).join(', ')
+          : '';
+        const dupTitle = isDuplicate
+          ? `IP ini juga digunakan oleh: ${dupUsers || 'pengguna lain'}`
+          : '';
+
+        const deptClass = getDeptBadgeClass(item.subDept);
+
+        return `
+          <tr class="hover:bg-blue-50/40 transition-colors ${isDuplicate ? 'bg-rose-50/20' : ''}">
+            <td class="py-3 px-4 text-center text-xs text-slate-400 font-medium hidden sm:table-cell">${idx + 1}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border ${deptClass}">
+                ${escapeHtml(item.subDept || '-')}
+              </span>
+            </td>
+            <td class="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">${escapeHtml(item.nama || '-')}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs sm:text-sm font-semibold text-slate-800 bg-slate-100/80 px-2 py-0.5 rounded border border-slate-200/80">${escapeHtml(ip || '-')}</span>
+                ${isDuplicate ? `
+                  <span title="${escapeAttr(dupTitle)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 cursor-help">
+                    ⚠️ Duplikat
+                  </span>
+                ` : ''}
+              </div>
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <button
+                onclick="copyIp(this, '${escapeAttr(ip)}')"
+                title="Salin IP ${escapeAttr(ip)}"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 active:scale-95 transition cursor-pointer"
+              >
+                📋 Copy
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Fitur Copy to Clipboard yang kompatibel dengan iframe Google Sites
+     */
+    function copyIp(btnEl, ipText) {
+      if (!ipText) return;
+
+      const onSuccess = () => {
+        const originalHtml = btnEl.innerHTML;
+        btnEl.innerHTML = '✓ Copied';
+        btnEl.classList.remove('bg-blue-50', 'text-blue-700', 'border-blue-200', 'hover:bg-blue-600', 'hover:text-white', 'hover:border-blue-600');
+        btnEl.classList.add('bg-emerald-600', 'text-white', 'border-emerald-600');
+
+        showToast(`IP ${ipText} berhasil disalin!`, '✅');
+
+        setTimeout(() => {
+          btnEl.innerHTML = originalHtml;
+          btnEl.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-600');
+          btnEl.classList.add('bg-blue-50', 'text-blue-700', 'border-blue-200', 'hover:bg-blue-600', 'hover:text-white', 'hover:border-blue-600');
+        }, 1500);
+      };
+
+      // Coba Clipboard API modern terlebih dahulu, lalu fallback ke execCommand
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(ipText)
+          .then(onSuccess)
+          .catch(() => fallbackCopy(ipText, onSuccess));
+      } else {
+        fallbackCopy(ipText, onSuccess);
+      }
+    }
+
+    /**
+     * Fallback copy menggunakan textarea tersembunyi untuk lingkungan iframe
+     */
+    function fallbackCopy(text, callback) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        const ok = document.execCommand('copy');
+        if (ok && callback) {
+          callback();
+        } else {
+          showToast('Gagal menyalin otomatis. Silakan salin manual.', '⚠️');
+        }
+      } catch (err) {
+        showToast('Gagal menyalin IP: ' + text, '⚠️');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    /**
+     * Menampilkan notifikasi toast singkat di pojok kanan bawah
+     */
+    function showToast(message, icon = '✅') {
+      elToastIcon.textContent = icon;
+      elToastMsg.textContent = message;
+      elToast.classList.remove('opacity-0', 'translate-y-2');
+      elToast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        elToast.classList.remove('opacity-100', 'translate-y-0');
+        elToast.classList.add('opacity-0', 'translate-y-2');
+      }, 2000);
+    }
+
+    /**
+     * Mengunduh hasil filter saat ini menjadi file CSV
+     */
+    function exportToCsv() {
+      if (filteredData.length === 0) {
+        showToast('Tidak ada data untuk diekspor.', '⚠️');
+        return;
+      }
+
+      const headers = ['SUB DEPT', 'NAMA', 'IP', 'DUPLIKAT'];
+      const rows = filteredData.map(item => {
+        const ip = (item.ip || '').trim();
+        const isDup = ipDuplicateMap[ip] ? 'YA' : 'TIDAK';
+        return [item.subDept, item.nama, ip, isDup]
+          .map(val => `"${String(val || '').replace(/"/g, '""')}"`)
+          .join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const deptSuffix = activeDept === 'SEMUA' ? 'semua' : activeDept.toLowerCase();
+      a.href = url;
+      a.download = `daftar_ip_${deptSuffix}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Berhasil mengekspor ${filteredData.length} baris ke CSV.`, '📥');
+    }
+
+    /**
+     * Memperbarui badge status koneksi (Live / Lokal / Memuat)
+     */
+    function setConnectionStatus(state, note) {
+      elSyncNote.textContent = note || '';
+      if (state === 'live') {
+        elStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+        elStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        elStatusLabel.textContent = 'Live';
+      } else if (state === 'loading') {
+        elStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200';
+        elStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse';
+        elStatusLabel.textContent = 'Menyinkronkan...';
+      } else {
+        elStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+        elStatusDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        elStatusLabel.textContent = 'Lokal';
+      }
+    }
+
+    /**
+     * SINKRONISASI LIVE MULTI-FALLBACK DARI GOOGLE SHEETS
+     * 1) Google Visualization JSONP (bebas CORS)
+     * 2) gviz CSV
+     * 3) export CSV
+     */
+    async function syncFromGoogleSheets() {
+      elBtnRefresh.disabled = true;
+      elRefreshIcon.classList.add('animate-spin');
+      elRefreshText.textContent = 'Memuat...';
+      setConnectionStatus('loading', 'Menghubungi Google Sheets...');
+
+      let parsedData = null;
+      let sourceMethod = '';
+
+      // Jalur 1: JSONP (Google Visualization API)
+      try {
+        parsedData = await fetchViaGvizJsonp();
+        if (parsedData && parsedData.length > 0) sourceMethod = 'JSONP Live';
+      } catch (err) {
+        parsedData = null;
+      }
+
+      // Jalur 2: gviz CSV
+      if (!parsedData || parsedData.length === 0) {
+        try {
+          parsedData = await fetchViaGvizCsv();
+          if (parsedData && parsedData.length > 0) sourceMethod = 'gviz CSV';
+        } catch (err) {
+          parsedData = null;
+        }
+      }
+
+      // Jalur 3: export CSV
+      if (!parsedData || parsedData.length === 0) {
+        try {
+          parsedData = await fetchViaExportCsv();
+          if (parsedData && parsedData.length > 0) sourceMethod = 'Export CSV';
+        } catch (err) {
+          parsedData = null;
+        }
+      }
+
+      elBtnRefresh.disabled = false;
+      elRefreshIcon.classList.remove('animate-spin');
+      elRefreshText.textContent = 'Muat Ulang';
+
+      if (parsedData && parsedData.length > 0) {
+        allData = parsedData;
+        analyzeDuplicates(allData);
+        renderFilterPills();
+        applyFilters();
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        setConnectionStatus('live', `Tersinkron (${sourceMethod}) • ${timeStr}`);
+        showToast(`Data live berhasil dimuat (${allData.length} IP).`, '🟢');
+      } else {
+        // Tetap gunakan data saat ini (fallback lokal) jika koneksi gagal/diblokir sandbox
+        analyzeDuplicates(allData);
+        renderFilterPills();
+        applyFilters();
+        setConnectionStatus('local', 'Menggunakan data lokal (koneksi live tidak tersedia)');
+      }
+    }
+
+    /**
+     * Jalur 1: Ambil data via JSONP (bebas CORS untuk browser & iframe)
+     */
+    function fetchViaGvizJsonp() {
+      return new Promise((resolve, reject) => {
+        const callbackName = `__gvizIpCb_${Date.now()}_${++jsonpCounter}`;
+        const script = document.createElement('script');
+        let isDone = false;
+
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
+        };
+
+        const timer = setTimeout(() => {
+          if (isDone) return;
+          isDone = true;
+          cleanup();
+          reject(new Error('JSONP timeout'));
+        }, 6000);
+
+        window[callbackName] = (response) => {
+          if (isDone) return;
+          isDone = true;
+          clearTimeout(timer);
+          cleanup();
+          try {
+            if (!response || response.status !== 'ok' || !response.table) {
+              return reject(new Error('Format JSONP tidak valid'));
+            }
+            const rows = (response.table.rows || []).map(r => {
+              const cells = r.c || [];
+              return [
+                cells[0] ? String(cells[0].f ?? cells[0].v ?? '') : '',
+                cells[1] ? String(cells[1].f ?? cells[1].v ?? '') : '',
+                cells[2] ? String(cells[2].f ?? cells[2].v ?? '') : ''
+              ];
+            });
+            resolve(normalizeRows(rows));
+          } catch (err) {
+            reject(err);
+          }
+        };
+
+        script.onerror = () => {
+          if (isDone) return;
+          isDone = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('Gagal memuat skrip JSONP'));
+        };
+
+        const encodedSheet = encodeURIComponent(SHEET_NAME);
+        script.src = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=${encodedSheet}&tqx=out:json;responseHandler:${callbackName}&_=${Date.now()}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    /**
+     * Jalur 2: Ambil data via endpoint gviz CSV
+     */
+    async function fetchViaGvizCsv() {
+      const encodedSheet = encodeURIComponent(SHEET_NAME);
+      const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodedSheet}&_=${Date.now()}`;
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      return normalizeRows(parseCsv(text));
+    }
+
+    /**
+     * Jalur 3: Ambil data via endpoint export CSV
+     */
+    async function fetchViaExportCsv() {
+      const encodedSheet = encodeURIComponent(SHEET_NAME);
+      const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/export?format=csv&sheet=${encodedSheet}&_=${Date.now()}`;
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      return normalizeRows(parseCsv(text));
+    }
+
+    /**
+     * Menormalisasi baris mentah (array 2D) menjadi objek { subDept, nama, ip }
+     * dan otomatis melewati baris header jika ada.
+     */
+    function normalizeRows(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const result = [];
+
+      rows.forEach((cols, index) => {
+        const subDept = String(cols[0] || '').trim();
+        const nama = String(cols[1] || '').trim();
+        const ip = String(cols[2] || '').trim();
+
+        // Lewati baris kosong
+        if (!subDept && !nama && !ip) return;
+
+        // Lewati baris header jika terdeteksi
+        if (
+          index === 0 &&
+          subDept.toUpperCase().includes('SUB') &&
+          nama.toUpperCase().includes('NAMA')
+        ) {
+          return;
+        }
+
+        result.push({ subDept, nama, ip });
+      });
+
+      return result;
+    }
+
+    /**
+     * Parser CSV sederhana yang mendukung tanda kutip ganda
+     */
+    function parseCsv(text) {
+      const rows = [];
+      let currentRow = [];
+      let currentField = '';
+      let insideQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const nextChar = text[i + 1];
+
+        if (insideQuotes) {
+          if (char === '"' && nextChar === '"') {
+            currentField += '"';
+            i++;
+          } else if (char === '"') {
+            insideQuotes = false;
+          } else {
+            currentField += char;
+          }
+        } else {
+          if (char === '"') {
+            insideQuotes = true;
+          } else if (char === ',') {
+            currentRow.push(currentField);
+            currentField = '';
+          } else if (char === '\r' && nextChar === '\n') {
+            currentRow.push(currentField);
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = '';
+            i++;
+          } else if (char === '\n' || char === '\r') {
+            currentRow.push(currentField);
+            rows.push(currentRow);
+            currentRow = [];
+            currentField = '';
+          } else {
+            currentField += char;
+          }
+        }
+      }
+
+      if (currentField.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentField);
+        rows.push(currentRow);
+      }
+
+      return rows;
+    }
+
+    /**
+     * Helper keamanan HTML & atribut
+     */
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function escapeAttr(text) {
+      return String(text).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // Event listener pencarian dengan debounce ringan (120ms)
+    elSearchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(applyFilters, 120);
+    });
+
+    // Inisialisasi saat halaman dimuat
+    window.addEventListener('DOMContentLoaded', () => {
+      // 1. Tampilkan data fallback langsung agar UI instan dan bisa dipakai di preview
+      analyzeDuplicates(allData);
+      renderFilterPills();
+      applyFilters();
+
+      // 2. Coba sinkronisasi live di latar belakang
+      syncFromGoogleSheets();
+    });
+  </script>
+</body>
+</html>
