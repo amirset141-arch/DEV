@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Pencarian Kode Toko Indomaret Nasional</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            idm: {
+              blue: '#005BAC',
+              dark: '#003F7D',
+              yellow: '#FFD100',
+              red: '#E31E24',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar halus */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    /* Animasi loading spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin-fast { animation: spin 0.8s linear infinite; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Garis Aksen Khas Indomaret -->
+  <div class="h-1.5 w-full flex">
+    <div class="w-1/3 bg-idm-blue"></div>
+    <div class="w-1/3 bg-idm-yellow"></div>
+    <div class="w-1/3 bg-idm-red"></div>
+  </div>
+
+  <!-- Header Utama -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-idm-blue text-white flex items-center justify-center font-extrabold text-lg shadow-sm shrink-0">
+          IDM
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            Portal Pencarian Kode Toko Indomaret Nasional
+          </h1>
+          <p class="text-xs text-slate-500">
+            Sumber Data Live: <span class="font-medium text-slate-700">MASTER TOKO NAS (Sheet: NAS)</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Indikator Status & Tombol Sinkronisasi -->
+      <div class="flex items-center gap-2.5 self-start sm:self-center flex-wrap">
+        <div id="status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="status-text">Menyambungkan...</span>
+        </div>
+        <button
+          id="btn-sync"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-idm-blue hover:bg-idm-dark text-white transition shadow-sm cursor-pointer disabled:opacity-60"
+        >
+          <svg id="sync-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Sinkronkan Data</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 space-y-5">
+
+    <!-- Banner Peringatan Error (tersembunyi jika normal) -->
+    <div id="error-banner" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-800">
+      <div class="flex items-start gap-3">
+        <span class="text-lg leading-none">⚠️</span>
+        <div class="flex-1">
+          <p class="font-semibold">Gagal memuat data dari Google Spreadsheet</p>
+          <p id="error-detail" class="text-xs text-rose-700 mt-1"></p>
+          <p class="text-xs text-rose-600 mt-2">
+            Pastikan izin berbagi spreadsheet diatur ke <strong>"Anyone with the link / Siapa saja yang memiliki link" (Viewer)</strong>, lalu klik tombol <strong>Sinkronkan Data</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kartu KPI Ringkas -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Toko</p>
+        <p id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+        <p id="kpi-total-sub" class="text-[11px] text-slate-400 mt-0.5">Menunggu data...</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-emerald-600 uppercase tracking-wide">Toko Aktif</p>
+        <p id="kpi-aktif" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Beroperasi normal</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-amber-600 uppercase tracking-wide">Tutup Sementara</p>
+        <p id="kpi-temp" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Libur / Renovasi</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-rose-600 uppercase tracking-wide">Tutup Permanen</p>
+        <p id="kpi-perm" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">Sudah nonaktif</p>
+      </div>
+    </section>
+
+    <!-- Panel Pencarian & Filter -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+      <!-- Baris Search + Ekspor CSV -->
+      <div class="flex flex-col md:flex-row gap-3">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+          <input
+            type="text"
+            id="search-input"
+            placeholder="Cari kode toko (mis. T0DH), nama toko, cabang, alamat, kota, telp, atau ASPV/AMGR..."
+            class="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-idm-blue focus:border-idm-blue transition"
+            disabled
+          />
+          <button
+            id="btn-clear-search"
+            type="button"
+            title="Hapus pencarian"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer"
+          >
+            &times;
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-reset-filters"
+            type="button"
+            class="px-3.5 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer whitespace-nowrap"
+          >
+            Reset Filter
+          </button>
+          <button
+            id="btn-export-csv"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+            disabled
+          >
+            <span>📥</span>
+            <span>Ekspor CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dropdown Filter Dinamis -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div>
+          <label for="filter-region" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Region</label>
+          <select id="filter-region" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-idm-blue" disabled>
+            <option value="">Semua Region</option>
+          </select>
+        </div>
+        <div>
+          <label for="filter-cabang" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Cabang Opr</label>
+          <select id="filter-cabang" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-idm-blue" disabled>
+            <option value="">Semua Cabang</option>
+          </select>
+        </div>
+        <div>
+          <label for="filter-provinsi" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Provinsi</label>
+          <select id="filter-provinsi" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-idm-blue" disabled>
+            <option value="">Semua Provinsi</option>
+          </select>
+        </div>
+        <div>
+          <label for="filter-tipe" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Tipe Toko</label>
+          <select id="filter-tipe" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-idm-blue" disabled>
+            <option value="">Semua Tipe</option>
+          </select>
+        </div>
+        <div>
+          <label for="filter-24jam" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Toko 24 Jam</label>
+          <select id="filter-24jam" class="w-full text-xs sm:text-sm bg-white border border-slate-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-idm-blue" disabled>
+            <option value="">Semua</option>
+            <option value="ya">Ya (24 Jam)</option>
+            <option value="tidak">Tidak</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Quick Filter Pills Status Toko -->
+      <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+        <span class="text-xs font-medium text-slate-500 mr-1">Status:</span>
+        <button type="button" data-status="" class="status-pill px-3 py-1 rounded-full text-xs font-semibold bg-idm-blue text-white transition cursor-pointer">
+          Semua <span id="pill-all" class="ml-1 opacity-85">0</span>
+        </button>
+        <button type="button" data-status="aktif" class="status-pill px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer">
+          Aktif <span id="pill-aktif" class="ml-1 opacity-85">0</span>
+        </button>
+        <button type="button" data-status="temp" class="status-pill px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition cursor-pointer">
+          Tutup Sementara <span id="pill-temp" class="ml-1 opacity-85">0</span>
+        </button>
+        <button type="button" data-status="perm" class="status-pill px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer">
+          Tutup Permanen <span id="pill-perm" class="ml-1 opacity-85">0</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Tabel Hasil Pencarian -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/60">
+        <p id="result-summary" class="text-xs font-medium text-slate-600">
+          Menyiapkan tabel data...
+        </p>
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span>Baris per halaman:</span>
+          <select id="page-size" class="bg-white border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none">
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 text-[11px] uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="py-3 px-4 font-bold">Kode & Nama Toko</th>
+              <th class="py-3 px-4 font-bold">Cabang / DC</th>
+              <th class="py-3 px-4 font-bold">Status</th>
+              <th class="py-3 px-4 font-bold">Lokasi</th>
+              <th class="py-3 px-4 font-bold">Telepon</th>
+              <th class="py-3 px-4 font-bold text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+            <tr>
+              <td colspan="6" class="py-12 text-center text-slate-400 text-sm">
+                <div class="inline-flex flex-col items-center gap-2">
+                  <div class="w-6 h-6 border-2 border-idm-blue border-t-transparent rounded-full animate-spin-fast"></div>
+                  <span>Sedang mengambil data toko Indomaret nasional...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p id="page-info" class="text-xs text-slate-500">Halaman 0 dari 0</p>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-first" type="button" class="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-40 cursor-pointer">&laquo;</button>
+          <button id="btn-prev" type="button" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-40 cursor-pointer">Sebelumnya</button>
+          <button id="btn-next" type="button" class="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-40 cursor-pointer">Berikutnya</button>
+          <button id="btn-last" type="button" class="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-40 cursor-pointer">&raquo;</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Detail Toko -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-[1px]">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Header Modal -->
+      <div class="px-5 py-4 bg-idm-blue text-white flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="modal-code-badge" class="font-mono text-xs font-bold bg-idm-yellow text-slate-900 px-2 py-0.5 rounded">KODE</span>
+            <span id="modal-status-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/20">Status</span>
+          </div>
+          <h2 id="modal-store-name" class="text-base sm:text-lg font-bold mt-1 leading-snug break-words">Nama Toko</h2>
+        </div>
+        <button id="btn-close-modal" type="button" class="text-white/80 hover:text-white text-2xl leading-none px-1 cursor-pointer">&times;</button>
+      </div>
+
+      <!-- Tab Modal -->
+      <div class="px-5 pt-3 border-b border-slate-200 flex items-center gap-2 bg-slate-50">
+        <button id="tab-ringkas" type="button" class="modal-tab px-3 py-2 text-xs font-semibold border-b-2 border-idm-blue text-idm-blue cursor-pointer">
+          Ringkasan Toko
+        </button>
+        <button id="tab-semua" type="button" class="modal-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+          Semua Kolom Asli (<span id="total-cols-count">0</span>)
+        </button>
+      </div>
+
+      <!-- Isi Modal -->
+      <div id="modal-body-ringkas" class="p-5 overflow-y-auto space-y-5 flex-1"></div>
+      <div id="modal-body-semua" class="hidden p-5 overflow-y-auto flex-1">
+        <input
+          type="text"
+          id="modal-col-search"
+          placeholder="Cari nama kolom atau nilai..."
+          class="w-full mb-3 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-idm-blue"
+        />
+        <div class="border border-slate-200 rounded-lg overflow-hidden">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-600 uppercase">
+              <tr>
+                <th class="py-2 px-3 w-1/3">Kolom</th>
+                <th class="py-2 px-3">Nilai</th>
+              </tr>
+            </thead>
+            <tbody id="modal-all-cols-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Footer Modal -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <a
+          id="modal-maps-link"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition"
+        >
+          <span>📍</span>
+          <span>Buka Google Maps</span>
+        </a>
+        <div class="flex items-center gap-2 ml-auto">
+          <button
+            id="btn-modal-copy-code"
+            type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 transition cursor-pointer"
+          >
+            📋 Salin Kode
+          </button>
+          <button
+            id="btn-modal-copy-wa"
+            type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+          >
+            💬 Salin Format WA
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+    ✅ Berhasil disalin!
+  </div>
+
+  <!-- Footer -->
+  <footer class="py-4 text-center text-[11px] text-slate-400 border-t border-slate-200 bg-white mt-auto">
+    Portal Pencarian Kode Toko Indomaret Nasional &bull; Terhubung langsung ke Google Sheets
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Konfigurasi Google Spreadsheet
+      const SPREADSHEET_ID = '1F0lCmTZagUjRhSj3M9MyWoZbaJmH2WP85mlSaPhbDXo';
+      const SHEET_NAME = 'NAS';
+
+      // State Aplikasi
+      let headers = [];
+      let headerIndexMap = {};
+      let allStores = [];
+      let filteredStores = [];
+      let currentPage = 1;
+      let pageSize = 25;
+      let activeStatusFilter = '';
+      let currentDetailStore = null;
+      let searchDebounceTimer = null;
+      let toastTimer = null;
+
+      // Referensi Elemen DOM
+      const el = {
+        statusBadge: document.getElementById('status-badge'),
+        statusDot: document.getElementById('status-dot'),
+        statusText: document.getElementById('status-text'),
+        btnSync: document.getElementById('btn-sync'),
+        syncIcon: document.getElementById('sync-icon'),
+        errorBanner: document.getElementById('error-banner'),
+        errorDetail: document.getElementById('error-detail'),
+
+        kpiTotal: document.getElementById('kpi-total'),
+        kpiTotalSub: document.getElementById('kpi-total-sub'),
+        kpiAktif: document.getElementById('kpi-aktif'),
+        kpiTemp: document.getElementById('kpi-temp'),
+        kpiPerm: document.getElementById('kpi-perm'),
+
+        pillAll: document.getElementById('pill-all'),
+        pillAktif: document.getElementById('pill-aktif'),
+        pillTemp: document.getElementById('pill-temp'),
+        pillPerm: document.getElementById('pill-perm'),
+
+        searchInput: document.getElementById('search-input'),
+        btnClearSearch: document.getElementById('btn-clear-search'),
+        btnResetFilters: document.getElementById('btn-reset-filters'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+
+        filterRegion: document.getElementById('filter-region'),
+        filterCabang: document.getElementById('filter-cabang'),
+        filterProvinsi: document.getElementById('filter-provinsi'),
+        filterTipe: document.getElementById('filter-tipe'),
+        filter24Jam: document.getElementById('filter-24jam'),
+
+        resultSummary: document.getElementById('result-summary'),
+        pageSizeSelect: document.getElementById('page-size'),
+        tableBody: document.getElementById('table-body'),
+        pageInfo: document.getElementById('page-info'),
+        btnFirst: document.getElementById('btn-first'),
+        btnPrev: document.getElementById('btn-prev'),
+        btnNext: document.getElementById('btn-next'),
+        btnLast: document.getElementById('btn-last'),
+
+        detailModal: document.getElementById('detail-modal'),
+        btnCloseModal: document.getElementById('btn-close-modal'),
+        modalCodeBadge: document.getElementById('modal-code-badge'),
+        modalStatusBadge: document.getElementById('modal-status-badge'),
+        modalStoreName: document.getElementById('modal-store-name'),
+        totalColsCount: document.getElementById('total-cols-count'),
+        tabRingkas: document.getElementById('tab-ringkas'),
+        tabSemua: document.getElementById('tab-semua'),
+        modalBodyRingkas: document.getElementById('modal-body-ringkas'),
+        modalBodySemua: document.getElementById('modal-body-semua'),
+        modalColSearch: document.getElementById('modal-col-search'),
+        modalAllColsBody: document.getElementById('modal-all-cols-body'),
+        modalMapsLink: document.getElementById('modal-maps-link'),
+        btnModalCopyCode: document.getElementById('btn-modal-copy-code'),
+        btnModalCopyWa: document.getElementById('btn-modal-copy-wa'),
+        toast: document.getElementById('toast'),
+      };
+
+      // Utilitas Escape HTML
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Format angka ribuan Indonesia
+      function fmtNum(n) {
+        return Number(n || 0).toLocaleString('id-ID');
+      }
+
+      // Ambil nilai kolom berdasarkan nama (case-insensitive)
+      function getColVal(rawRow, colName) {
+        const idx = headerIndexMap[colName.toLowerCase()];
+        if (idx === undefined || idx < 0 || idx >= rawRow.length) return '';
+        const val = rawRow[idx];
+        return val === null || val === undefined ? '' : String(val).trim();
+      }
+
+      // Klasifikasi status toko
+      function classifyStatus(statusStr) {
+        const s = (statusStr || '').toLowerCase();
+        if (!s) return 'other';
+        if (s.includes('permanen') || s.includes('tutup permanen') || s.includes('nonaktif') || s.includes('closed permanent')) {
+          return 'perm';
+        }
+        if (s.includes('sementara') || s.includes('libur') || s.includes('renovasi') || s.includes('tutup')) {
+          return 'temp';
+        }
+        if (s.includes('aktif') || s.includes('buka') || s.includes('open') || s.includes('active')) {
+          return 'aktif';
+        }
+        return 'other';
+      }
+
+      // Ambil badge status HTML
+      function getStatusBadgeHtml(statusText, statusCat) {
+        const label = escapeHtml(statusText || 'Tidak diketahui');
+        if (statusCat === 'aktif') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">${label}</span>`;
+        }
+        if (statusCat === 'temp') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">${label}</span>`;
+        }
+        if (statusCat === 'perm') {
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">${label}</span>`;
+        }
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">${label}</span>`;
+      }
+
+      // Ekstrak kode 4 karakter depan dari c_store
+      function extractStoreCode(cStore) {
+        if (!cStore) return '';
+        const cleaned = cStore.trim();
+        const match = cleaned.match(/^([A-Za-z0-9]{4})/);
+        return match ? match[1].toUpperCase() : cleaned.split(/[\s\-]/)[0];
+      }
+
+      // Toast notifikasi
+      function showToast(msg) {
+        el.toast.textContent = '✅ ' + msg;
+        el.toast.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('opacity-0');
+        }, 2000);
+      }
+
+      // Copy ke clipboard (aman untuk iframe Google Sites)
+      function copyText(text, successMsg) {
+        if (!text) return;
+        const done = () => showToast(successMsg || 'Berhasil disalin!');
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+        } else {
+          fallbackCopy(text, done);
+        }
+      }
+
+      function fallbackCopy(text, cb) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          if (cb) cb();
+        } catch (err) {
+          showToast('Gagal menyalin teks.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Update status koneksi di header
+      function setConnectionStatus(mode, text) {
+        el.statusText.textContent = text;
+        el.statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ';
+        el.statusDot.className = 'w-2 h-2 rounded-full ';
+
+        if (mode === 'loading') {
+          el.statusBadge.className += 'bg-amber-50 text-amber-700 border-amber-200';
+          el.statusDot.className += 'bg-amber-500 animate-pulse';
+          el.btnSync.disabled = true;
+          el.syncIcon.classList.add('animate-spin-fast');
+        } else if (mode === 'connected') {
+          el.statusBadge.className += 'bg-emerald-50 text-emerald-700 border-emerald-200';
+          el.statusDot.className += 'bg-emerald-500';
+          el.btnSync.disabled = false;
+          el.syncIcon.classList.remove('animate-spin-fast');
+        } else {
+          el.statusBadge.className += 'bg-rose-50 text-rose-700 border-rose-200';
+          el.statusDot.className += 'bg-rose-500';
+          el.btnSync.disabled = false;
+          el.syncIcon.classList.remove('animate-spin-fast');
+        }
+      }
+
+      // Parser CSV cepat & aman untuk tanda kutip
+      function parseCSV(text) {
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+        const len = text.length;
+
+        for (let i = 0; i < len; i++) {
+          const ch = text[i];
+          if (inQuotes) {
+            if (ch === '"') {
+              if (i + 1 < len && text[i + 1] === '"') {
+                field += '"';
+                i++;
+              } else {
+                inQuotes = false;
+              }
+            } else {
+              field += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ',') {
+              row.push(field);
+              field = '';
+            } else if (ch === '\r') {
+              if (i + 1 < len && text[i + 1] === '\n') i++;
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = '';
+            } else if (ch === '\n') {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = '';
+            } else {
+              field += ch;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field);
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      // Jalur 1: Google Visualization JSONP (bebas CORS)
+      function fetchViaGvizJsonp() {
+        return new Promise((resolve, reject) => {
+          const cbName = '__idmSheetCb_' + Date.now();
+          const script = document.createElement('script');
+          const timeout = setTimeout(() => {
+            cleanup();
+            reject(new Error('Timeout JSONP gviz'));
+          }, 20000);
+
+          function cleanup() {
+            clearTimeout(timeout);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+
+          window[cbName] = function (json) {
+            cleanup();
+            if (!json || !json.table || !json.table.cols) {
+              return reject(new Error('Format respons JSONP tidak valid'));
+            }
+            const hdrs = json.table.cols.map(c => (c.label || c.id || '').trim());
+            const rows = (json.table.rows || []).map(r =>
+              (r.c || []).map(cell => (cell && cell.f !== undefined && cell.f !== null ? cell.f : (cell && cell.v !== undefined && cell.v !== null ? cell.v : '')))
+            );
+            resolve({ headers: hdrs, rows });
+          };
+
+          script.onerror = function () {
+            cleanup();
+            reject(new Error('Gagal memuat script JSONP dari Google Sheets'));
+          };
+
+          script.src = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cbName}&sheet=${encodeURIComponent(SHEET_NAME)}`;
+          document.head.appendChild(script);
+        });
+      }
+
+      // Jalur 2: gviz CSV
+      async function fetchViaGvizCsv() {
+        const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} dari gviz CSV`);
+        const text = await res.text();
+        const parsed = parseCSV(text);
+        if (parsed.length < 2) throw new Error('Data CSV kosong');
+        return { headers: parsed[0].map(h => h.trim()), rows: parsed.slice(1) };
+      }
+
+      // Jalur 3: Export CSV langsung
+      async function fetchViaExportCsv() {
+        const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/export?format=csv`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status} dari export CSV`);
+        const text = await res.text();
+        const parsed = parseCSV(text);
+        if (parsed.length < 2) throw new Error('Data export CSV kosong');
+        return { headers: parsed[0].map(h => h.trim()), rows: parsed.slice(1) };
+      }
+
+      // Proses & Indexing Data agar pencarian tetap sangat cepat
+      function processDataset(hdrs, rows) {
+        headers = hdrs;
+        headerIndexMap = {};
+        hdrs.forEach((h, i) => {
+          headerIndexMap[h.toLowerCase().trim()] = i;
+        });
+
+        const stores = [];
+        for (let i = 0; i < rows.length; i++) {
+          const raw = rows[i];
+          const cStore = getColVal(raw, 'c_store');
+          const cbgOpr = getColVal(raw, 'cbg_opr');
+          if (!cStore && !cbgOpr) continue;
+
+          const code = extractStoreCode(cStore);
+          const statusToko = getColVal(raw, 'status_toko');
+          const statusCat = classifyStatus(statusToko);
+          const region = getColVal(raw, 'region');
+          const cbgArea = getColVal(raw, 'cbg_area');
+          const provinsi = getColVal(raw, 'provinsi');
+          const kabKota = getColVal(raw, 'kabupaten_kota');
+          const kecamatan = getColVal(raw, 'kecamatan');
+          const kelurahan = getColVal(raw, 'kelurahan');
+          const kodePos = getColVal(raw, 'kode_pos');
+          const alamat = getColVal(raw, 'alamat');
+          const telp = getColVal(raw, 'telp_toko');
+          const tipe = getColVal(raw, 'tipe_toko');
+          const flag24 = getColVal(raw, 'flag_toko24');
+          const aspv = getColVal(raw, 'aspv');
+          const amgr = getColVal(raw, 'amgr');
+          const rsm = getColVal(raw, 'rsm');
+          const bmgr = getColVal(raw, 'bmgr');
+
+          const is24 = ['1', 'y', 'ya', 'yes', 'true', '24'].includes(flag24.toLowerCase()) || flag24.toLowerCase().includes('24');
+
+          // Pre-index string pencarian huruf kecil
+          const searchIndex = [
+            cStore, code, region, cbgOpr, cbgArea, provinsi, kabKota,
+            kecamatan, kelurahan, kodePos, alamat, telp, aspv, amgr, rsm, bmgr
+          ].join(' ').toLowerCase();
+
+          stores.push({
+            idx: i,
+            raw,
+            code,
+            cStore,
+            region,
+            cbgOpr,
+            cbgArea,
+            statusToko,
+            statusCat,
+            provinsi,
+            kabKota,
+            kecamatan,
+            kelurahan,
+            kodePos,
+            alamat,
+            telp,
+            tipe,
+            is24,
+            searchIndex
+          });
+        }
+
+        allStores = stores;
+        el.totalColsCount.textContent = hdrs.length;
+        populateFilterDropdowns();
+        enableControls(true);
+        applyFilters();
+      }
+
+      // Isi opsi dropdown filter dinamis
+      function populateSelect(selectEl, values, defaultLabel) {
+        const current = selectEl.value;
+        const sorted = Array.from(values).filter(Boolean).sort((a, b) => a.localeCompare(b));
+        selectEl.innerHTML = `<option value="">${defaultLabel}</option>` +
+          sorted.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        if (sorted.includes(current)) selectEl.value = current;
+      }
+
+      function populateFilterDropdowns() {
+        const regions = new Set();
+        const cabangs = new Set();
+        const provs = new Set();
+        const tipes = new Set();
+
+        for (let i = 0; i < allStores.length; i++) {
+          const s = allStores[i];
+          if (s.region) regions.add(s.region);
+          if (s.cbgOpr) cabangs.add(s.cbgOpr);
+          if (s.provinsi) provs.add(s.provinsi);
+          if (s.tipe) tipes.add(s.tipe);
+        }
+
+        populateSelect(el.filterRegion, regions, 'Semua Region');
+        populateSelect(el.filterCabang, cabangs, 'Semua Cabang');
+        populateSelect(el.filterProvinsi, provs, 'Semua Provinsi');
+        populateSelect(el.filterTipe, tipes, 'Semua Tipe');
+      }
+
+      function enableControls(enabled) {
+        el.searchInput.disabled = !enabled;
+        el.filterRegion.disabled = !enabled;
+        el.filterCabang.disabled = !enabled;
+        el.filterProvinsi.disabled = !enabled;
+        el.filterTipe.disabled = !enabled;
+        el.filter24Jam.disabled = !enabled;
+        el.btnExportCsv.disabled = !enabled;
+      }
+
+      // Jalankan sinkronisasi berantai
+      async function syncData() {
+        setConnectionStatus('loading', 'Menyambungkan...');
+        el.errorBanner.classList.add('hidden');
+
+        const errors = [];
+        try {
+          let result;
+          try {
+            result = await fetchViaGvizJsonp();
+          } catch (e1) {
+            errors.push('JSONP: ' + e1.message);
+            try {
+              result = await fetchViaGvizCsv();
+            } catch (e2) {
+              errors.push('GVIZ CSV: ' + e2.message);
+              result = await fetchViaExportCsv();
+            }
+          }
+
+          processDataset(result.headers, result.rows);
+          setConnectionStatus('connected', `Terhubung • ${fmtNum(allStores.length)} toko`);
+        } catch (err) {
+          errors.push('Export CSV: ' + err.message);
+          setConnectionStatus('error', 'Gagal terhubung');
+          el.errorDetail.textContent = errors.join(' | ');
+          el.errorBanner.classList.remove('hidden');
+          el.tableBody.innerHTML = `
+            <tr>
+              <td colspan="6" class="py-10 text-center text-rose-600 text-sm">
+                Data tidak dapat dimuat. Silakan periksa izin akses Google Sheets lalu klik <strong>Sinkronkan Data</strong>.
+              </td>
+            </tr>
+          `;
+        }
+      }
+
+      // Terapkan pencarian & semua filter
+      function applyFilters() {
+        const keyword = el.searchInput.value.trim().toLowerCase();
+        const terms = keyword ? keyword.split(/\s+/) : [];
+        const fRegion = el.filterRegion.value;
+        const fCabang = el.filterCabang.value;
+        const fProv = el.filterProvinsi.value;
+        const fTipe = el.filterTipe.value;
+        const f24 = el.filter24Jam.value;
+
+        el.btnClearSearch.classList.toggle('hidden', keyword.length === 0);
+
+        let countAktif = 0;
+        let countTemp = 0;
+        let countPerm = 0;
+        let baseMatched = 0;
+        const result = [];
+
+        for (let i = 0; i < allStores.length; i++) {
+          const s = allStores[i];
+          if (fRegion && s.region !== fRegion) continue;
+          if (fCabang && s.cbgOpr !== fCabang) continue;
+          if (fProv && s.provinsi !== fProv) continue;
+          if (fTipe && s.tipe !== fTipe) continue;
+          if (f24 === 'ya' && !s.is24) continue;
+          if (f24 === 'tidak' && s.is24) continue;
+
+          if (terms.length > 0) {
+            let matchAll = true;
+            for (let t = 0; t < terms.length; t++) {
+              if (!s.searchIndex.includes(terms[t])) {
+                matchAll = false;
+                break;
+              }
+            }
+            if (!matchAll) continue;
+          }
+
+          baseMatched++;
+          if (s.statusCat === 'aktif') countAktif++;
+          else if (s.statusCat === 'temp') countTemp++;
+          else if (s.statusCat === 'perm') countPerm++;
+
+          if (activeStatusFilter && s.statusCat !== activeStatusFilter) continue;
+          result.push(s);
+        }
+
+        filteredStores = result;
+        currentPage = 1;
+
+        // Update KPI & Pill Counters
+        el.kpiTotal.textContent = fmtNum(baseMatched);
+        el.kpiTotalSub.textContent = `Dari ${fmtNum(allStores.length)} total baris`;
+        el.kpiAktif.textContent = fmtNum(countAktif);
+        el.kpiTemp.textContent = fmtNum(countTemp);
+        el.kpiPerm.textContent = fmtNum(countPerm);
+
+        el.pillAll.textContent = fmtNum(baseMatched);
+        el.pillAktif.textContent = fmtNum(countAktif);
+        el.pillTemp.textContent = fmtNum(countTemp);
+        el.pillPerm.textContent = fmtNum(countPerm);
+
+        renderTable();
+      }
+
+      // Render tabel berhalaman
+      function renderTable() {
+        const total = filteredStores.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const start = (currentPage - 1) * pageSize;
+        const end = Math.min(start + pageSize, total);
+
+        if (total === 0) {
+          el.resultSummary.textContent = 'Menampilkan 0 hasil';
+          el.pageInfo.textContent = 'Halaman 0 dari 0';
+          el.btnFirst.disabled = el.btnPrev.disabled = el.btnNext.disabled = el.btnLast.disabled = true;
+          el.tableBody.innerHTML = `
+            <tr>
+              <td colspan="6" class="py-12 text-center text-slate-400 text-sm">
+                Tidak ada toko yang cocok dengan kata kunci atau filter yang dipilih.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        el.resultSummary.textContent = `Menampilkan ${fmtNum(start + 1)}–${fmtNum(end)} dari ${fmtNum(total)} toko`;
+        el.pageInfo.textContent = `Halaman ${fmtNum(currentPage)} dari ${fmtNum(totalPages)}`;
+        el.btnFirst.disabled = el.btnPrev.disabled = currentPage <= 1;
+        el.btnNext.disabled = el.btnLast.disabled = currentPage >= totalPages;
+
+        const slice = filteredStores.slice(start, end);
+        el.tableBody.innerHTML = slice.map(s => {
+          const lokasi = [s.kabKota, s.provinsi].filter(Boolean).join(', ') || '-';
+          return `
+            <tr class="hover:bg-blue-50/40 transition">
+              <td class="py-3 px-4">
+                <div class="flex items-start gap-2">
+                  <button
+                    type="button"
+                    data-copy-code="${escapeHtml(s.code)}"
+                    title="Salin kode ${escapeHtml(s.code)}"
+                    class="shrink-0 font-mono text-[11px] font-bold bg-slate-100 hover:bg-idm-blue text-slate-800 hover:text-white border border-slate-200 px-1.5 py-0.5 rounded transition cursor-pointer"
+                  >
+                    ${escapeHtml(s.code || '-')}
+                  </button>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-slate-900 text-xs sm:text-sm leading-snug">${escapeHtml(s.cStore || '-')}</p>
+                    ${s.is24 ? '<span class="inline-block mt-0.5 text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded">24 JAM</span>' : ''}
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-4 text-xs">
+                <p class="font-semibold text-slate-800">${escapeHtml(s.cbgOpr || '-')}</p>
+                <p class="text-slate-500">${escapeHtml(s.cbgArea || s.region || '-')}</p>
+              </td>
+              <td class="py-3 px-4">
+                ${getStatusBadgeHtml(s.statusToko, s.statusCat)}
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-700">
+                ${escapeHtml(lokasi)}
+              </td>
+              <td class="py-3 px-4 text-xs font-mono text-slate-700 whitespace-nowrap">
+                ${escapeHtml(s.telp || '-')}
+              </td>
+              <td class="py-3 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-wa-idx="${s.idx}"
+                    title="Salin format WhatsApp"
+                    class="px-2 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 rounded-md transition cursor-pointer"
+                  >
+                    WA
+                  </button>
+                  <button
+                    type="button"
+                    data-detail-idx="${s.idx}"
+                    class="px-2.5 py-1 text-[11px] font-semibold text-idm-blue bg-blue-50 hover:bg-idm-blue hover:text-white border border-blue-200 rounded-md transition cursor-pointer"
+                  >
+                    Detail
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Format teks ringkas untuk WhatsApp
+      function buildWhatsAppText(s) {
+        const g = (col) => getColVal(s.raw, col);
+        const lat = g('latitude');
+        const lng = g('longitude');
+        const mapsUrl = (lat && lng) ? `https://www.google.com/maps?q=${lat},${lng}` : '';
+
+        const lines = [
+          `*INFO TOKO INDOMARET*`,
+          `• Kode: *${s.code || '-'}*`,
+          `• Toko: ${s.cStore || '-'}`,
+          `• Status: ${s.statusToko || '-'}`,
+          `• Cabang/DC: ${s.cbgOpr || '-'} (${s.cbgArea || s.region || '-'})`,
+          `• Alamat: ${s.alamat || '-'}`,
+          `• Lokasi: ${[s.kelurahan, s.kecamatan, s.kabKota, s.provinsi, s.kodePos].filter(Boolean).join(', ') || '-'}`,
+          `• Telp: ${s.telp || '-'}`,
+        ];
+        if (g('aspv') || g('amgr')) {
+          lines.push(`• ASPV / AMGR: ${g('aspv') || '-'} / ${g('amgr') || '-'}`);
+        }
+        if (mapsUrl) {
+          lines.push(`• Maps: ${mapsUrl}`);
+        }
+        return lines.join('\n');
+      }
+
+      // Buka Modal Detail Toko
+      function openDetailModal(store) {
+        currentDetailStore = store;
+        const g = (col) => getColVal(store.raw, col);
+
+        el.modalCodeBadge.textContent = store.code || 'KODE';
+        el.modalStatusBadge.textContent = store.statusToko || 'Status -';
+        el.modalStoreName.textContent = store.cStore || '-';
+
+        // Link Google Maps
+        const lat = g('latitude');
+        const lng = g('longitude');
+        if (lat && lng) {
+          el.modalMapsLink.href = `https://www.google.com/maps?q=${encodeURIComponent(lat + ',' + lng)}`;
+          el.modalMapsLink.classList.remove('hidden');
+        } else {
+          el.modalMapsLink.classList.add('hidden');
+        }
+
+        // Helper field card
+        const field = (label, val) => `
+          <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+            <p class="text-[10px] font-semibold uppercase text-slate-400">${escapeHtml(label)}</p>
+            <p class="text-xs font-medium text-slate-800 mt-0.5 break-words">${escapeHtml(val || '-')}</p>
+          </div>
+        `;
+
+        // Isi tab Ringkasan
+        el.modalBodyRingkas.innerHTML = `
+          <div>
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Identitas & Klasifikasi</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${field('Kode Toko', store.code)}
+              ${field('Region', store.region)}
+              ${field('Cabang Opr', store.cbgOpr)}
+              ${field('Cabang Area / DC', store.cbgArea)}
+              ${field('Tipe / Jenis Toko', [g('tipe_toko'), g('jenis_toko')].filter(Boolean).join(' / '))}
+              ${field('Kelas / Subkelas', [g('kelas'), g('subkelas')].filter(Boolean).join(' - '))}
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Lokasi & Kontak</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="sm:col-span-2">${field('Alamat Lengkap', store.alamat)}</div>
+              ${field('Kelurahan / Kecamatan', [store.kelurahan, store.kecamatan].filter(Boolean).join(' / '))}
+              ${field('Kab/Kota & Provinsi', [store.kabKota, store.provinsi, store.kodePos].filter(Boolean).join(', '))}
+              ${field('Telepon Toko', store.telp)}
+              ${field('Koordinat (Lat, Lng)', (lat && lng) ? `${lat}, ${lng}` : '-')}
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Operasional & Status</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${field('Jam Buka / Tutup', [g('jam_buka'), g('jam_tutup')].filter(Boolean).join(' - '))}
+              ${field('Toko 24 Jam', g('flag_toko24'))}
+              ${field('Tanggal Buka', g('tanggal_buka'))}
+              ${field('Tanggal Tutup', g('tanggal_tutup'))}
+              ${field('Alasan Tutup', g('alasan_tutup'))}
+              ${field('Point Cafe / Drive Thru', [g('flag_point_cafe'), g('flag_drive_thru')].filter(Boolean).join(' / '))}
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Struktur Manajemen</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${field('ASPV', g('aspv'))}
+              ${field('AMGR', g('amgr'))}
+              ${field('RSM', g('rsm'))}
+              ${field('DBMO', g('dbmo'))}
+              ${field('BMGR', g('bmgr'))}
+            </div>
+          </div>
+        `;
+
+        // Reset tab ke Ringkasan
+        switchModalTab('ringkas');
+        el.modalColSearch.value = '';
+        renderAllColsTable('');
+        el.detailModal.classList.remove('hidden');
+      }
+
+      function renderAllColsTable(filterText) {
+        if (!currentDetailStore) return;
+        const q = (filterText || '').toLowerCase().trim();
+        const rowsHtml = [];
+        for (let i = 0; i < headers.length; i++) {
+          const col = headers[i] || `Kolom_${i + 1}`;
+          const val = currentDetailStore.raw[i] !== undefined && currentDetailStore.raw[i] !== null
+            ? String(currentDetailStore.raw[i])
+            : '';
+          if (q && !col.toLowerCase().includes(q) && !val.toLowerCase().includes(q)) continue;
+          rowsHtml.push(`
+            <tr class="hover:bg-slate-50">
+              <td class="py-1.5 px-3 font-mono font-semibold text-slate-600 align-top break-all">${escapeHtml(col)}</td>
+              <td class="py-1.5 px-3 text-slate-800 break-words">${escapeHtml(val || '-')}</td>
+            </tr>
+          `);
+        }
+        el.modalAllColsBody.innerHTML = rowsHtml.length
+          ? rowsHtml.join('')
+          : `<tr><td colspan="2" class="py-6 text-center text-slate-400">Kolom tidak ditemukan.</td></tr>`;
+      }
+
+      function switchModalTab(tab) {
+        if (tab === 'ringkas') {
+          el.modalBodyRingkas.classList.remove('hidden');
+          el.modalBodySemua.classList.add('hidden');
+          el.tabRingkas.className = 'modal-tab px-3 py-2 text-xs font-semibold border-b-2 border-idm-blue text-idm-blue cursor-pointer';
+          el.tabSemua.className = 'modal-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
+        } else {
+          el.modalBodyRingkas.classList.add('hidden');
+          el.modalBodySemua.classList.remove('hidden');
+          el.tabSemua.className = 'modal-tab px-3 py-2 text-xs font-semibold border-b-2 border-idm-blue text-idm-blue cursor-pointer';
+          el.tabRingkas.className = 'modal-tab px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
+        }
+      }
+
+      // Ekspor hasil filter ke CSV
+      function exportFilteredCsv() {
+        if (filteredStores.length === 0) {
+          showToast('Tidak ada data untuk diekspor.');
+          return;
+        }
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csvLines = [headers.map(esc).join(',')];
+        for (let i = 0; i < filteredStores.length; i++) {
+          csvLines.push(filteredStores[i].raw.map(esc).join(','));
+        }
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `toko_indomaret_filtered_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`${fmtNum(filteredStores.length)} baris berhasil diekspor ke CSV.`);
+      }
+
+      // Event Listeners
+      el.btnSync.addEventListener('click', syncData);
+
+      el.searchInput.addEventListener('input', () => {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(applyFilters, 150);
+      });
+
+      el.btnClearSearch.addEventListener('click', () => {
+        el.searchInput.value = '';
+        applyFilters();
+        el.searchInput.focus();
+      });
+
+      [el.filterRegion, el.filterCabang, el.filterProvinsi, el.filterTipe, el.filter24Jam].forEach(sel => {
+        sel.addEventListener('change', applyFilters);
+      });
+
+      el.btnResetFilters.addEventListener('click', () => {
+        el.searchInput.value = '';
+        el.filterRegion.value = '';
+        el.filterCabang.value = '';
+        el.filterProvinsi.value = '';
+        el.filterTipe.value = '';
+        el.filter24Jam.value = '';
+        activeStatusFilter = '';
+        updatePillStyles();
+        applyFilters();
+      });
+
+      el.btnExportCsv.addEventListener('click', exportFilteredCsv);
+
+      // Quick Filter Pills Status
+      function updatePillStyles() {
+        document.querySelectorAll('.status-pill').forEach(btn => {
+          const st = btn.getAttribute('data-status');
+          if (st === activeStatusFilter) {
+            btn.className = 'status-pill px-3 py-1 rounded-full text-xs font-semibold bg-idm-blue text-white transition cursor-pointer';
+          } else {
+            btn.className = 'status-pill px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
+          }
+        });
+      }
+
+      document.querySelectorAll('.status-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeStatusFilter = btn.getAttribute('data-status') || '';
+          updatePillStyles();
+          applyFilters();
+        });
+      });
+
+      // Pagination Events
+      el.pageSizeSelect.addEventListener('change', () => {
+        pageSize = Number(el.pageSizeSelect.value) || 25;
+        currentPage = 1;
+        renderTable();
+      });
+      el.btnFirst.addEventListener('click', () => { currentPage = 1; renderTable(); });
+      el.btnPrev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
+      el.btnNext.addEventListener('click', () => {
+        const max = Math.max(1, Math.ceil(filteredStores.length / pageSize));
+        if (currentPage < max) { currentPage++; renderTable(); }
+      });
+      el.btnLast.addEventListener('click', () => {
+        currentPage = Math.max(1, Math.ceil(filteredStores.length / pageSize));
+        renderTable();
+      });
+
+      // Delegasi Klik di dalam Tabel
+      el.tableBody.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy-code]');
+        if (copyBtn) {
+          const code = copyBtn.getAttribute('data-copy-code');
+          copyText(code, `Kode toko ${code} disalin!`);
+          return;
+        }
+        const waBtn = e.target.closest('[data-wa-idx]');
+        if (waBtn) {
+          const idx = Number(waBtn.getAttribute('data-wa-idx'));
+          const store = allStores.find(s => s.idx === idx);
+          if (store) copyText(buildWhatsAppText(store), `Format WA ${store.code} disalin!`);
+          return;
+        }
+        const detailBtn = e.target.closest('[data-detail-idx]');
+        if (detailBtn) {
+          const idx = Number(detailBtn.getAttribute('data-detail-idx'));
+          const store = allStores.find(s => s.idx === idx);
+          if (store) openDetailModal(store);
+        }
+      });
+
+      // Modal Events
+      el.btnCloseModal.addEventListener('click', () => el.detailModal.classList.add('hidden'));
+      el.detailModal.addEventListener('click', (e) => {
+        if (e.target === el.detailModal) el.detailModal.classList.add('hidden');
+      });
+      el.tabRingkas.addEventListener('click', () => switchModalTab('ringkas'));
+      el.tabSemua.addEventListener('click', () => switchModalTab('semua'));
+      el.modalColSearch.addEventListener('input', (e) => renderAllColsTable(e.target.value));
+      el.btnModalCopyCode.addEventListener('click', () => {
+        if (currentDetailStore) copyText(currentDetailStore.code, `Kode ${currentDetailStore.code} disalin!`);
+      });
+      el.btnModalCopyWa.addEventListener('click', () => {
+        if (currentDetailStore) copyText(buildWhatsAppText(currentDetailStore), 'Format WhatsApp disalin!');
+      });
+
+      // Mulai sinkronisasi otomatis saat halaman selesai dimuat
+      window.addEventListener('DOMContentLoaded', syncData);
+    })();
+  </script>
+</body>
+</html>
