@@ -385,7 +385,7 @@
     let SHEET_ID = '1ptGfcVPe3d_4m3SZ8bUvVFYOoLFyiZ1s2OjDzpIenmM';
     let SHEET_GID = '2062428776';
     let SHEET_NAME = 'Sheet1';
-    const CACHE_KEY = 'g305_master_sheet1_cache_v11';
+    const CACHE_KEY = 'g305_master_sheet1_cache_v12';
     let masterMap = {};
     let masterCount = 0;
     let dailyWorkbook = null;
@@ -536,13 +536,13 @@
       };
       return {
         kode: 0,
-        nama: findCol(['NAMA', 'NAMA TOKO', 'NAMA_TOKO', 'TOK_NAME'], 1),
-        asNikNama: findCol(['AS NIK-NAMA', 'AS_NIK_NAMA', 'NIK-NAMA AS'], 2),
-        asNama: findCol(['AS', 'AS_NAMA_LENGKAP', 'NAMA AS', 'ASPV'], 3),
-        asInisial: findCol(['AS INISIAL', 'AS_INISIAL', 'INISIAL AS'], 4),
-        amNikNama: findCol(['AM NIK-NAMA', 'AM_NIK_NAMA', 'NIK-NAMA AM'], 5),
-        amNama: findCol(['AM', 'AM_NAMA_LENGKAP', 'NAMA AM', 'AMGR'], 6),
-        amInisial: findCol(['AM INISIAL', 'AM_INISIAL', 'INISIAL AM'], 7),
+        nama: 1,
+        asNikNama: 2,
+        asNama: 3,
+        asInisial: 4,
+        amNikNama: 5,
+        amNama: 6,
+        amInisial: 7,
         wil13: findCol(['WILAYAH-13', 'WILAYAH 13', 'WILAYAH_13', 'WILAYAH13', 'WIL-13', 'WIL 13', 'WIL_13', 'WIL13'], 13),
         wil9: findCol(['WILAYAH-9', 'WILAYAH 9', 'WILAYAH_9', 'WILAYAH9', 'WIL-9', 'WIL 9', 'WIL_9', 'WIL9'], 14),
         kecamatan: findCol(['KECAMATAN', 'KEC', 'NAMA KECAMATAN', 'KEC_NAME'], 15),
