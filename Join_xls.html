@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penggabung (JOIN) CSV &amp; Excel Detail per Toko per Item (ZIP, CSV &amp; XLSX — Maks 50 File)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-md"></div>
+
+  <!-- Column Picker Modal -->
+  <div id="colModal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">Pilih Kolom Preview</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Centang kolom yang ingin ditampilkan di tabel preview</p>
+        </div>
+        <button id="closeColModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap gap-2 bg-slate-50">
+        <button id="selectCompactColsBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100">Preset Toko &amp; Item</button>
+        <button id="selectAllColsBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">Pilih Semua</button>
+        <button id="clearColsBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">Reset Minimal</button>
+      </div>
+      <div id="colCheckboxGrid" class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs"></div>
+      <div class="px-5 py-3 border-t border-slate-200 flex justify-end gap-2 bg-slate-50 rounded-b-2xl">
+        <button id="applyColsBtn" class="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Terapkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unique Key Picker Modal (for JOIN) -->
+  <div id="joinKeyModal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">Pilih Kolom Kunci JOIN (Unique Key)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Centang 1 atau lebih kolom penghubung antar file (contoh: <code>c_store</code> + <code>c_plu</code>)</p>
+        </div>
+        <button id="closeJoinKeyModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap gap-2 bg-slate-50">
+        <button id="presetStorePluBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100">Preset c_store + c_plu</button>
+        <button id="presetPluOnlyBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300">Preset c_plu saja</button>
+        <button id="clearJoinKeysBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">Kosongkan</button>
+      </div>
+      <div id="joinKeyCheckboxGrid" class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs"></div>
+      <div class="px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-2 bg-slate-50 rounded-b-2xl">
+        <span id="joinKeyModalCount" class="text-xs text-slate-500">0 kolom kunci dipilih</span>
+        <button id="applyJoinKeysBtn" class="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Terapkan &amp; JOIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Wrapper -->
+  <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Header -->
+    <header class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="merge" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900">Penggabung (JOIN) Detail per Toko per Item</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Gabungkan hingga <strong>50 file</strong> <code>.zip</code>, <code>.csv</code>, atau <code>.xlsx</code> secara <strong>UNION (tumpuk ke bawah)</strong> maupun <strong>JOIN (gabung ke samping pakai kolom kunci)</strong>.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="exportDelimiter" class="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="|">Pemisah: Pipe ( | ) — Asli</option>
+          <option value=";">Pemisah: Titik Koma ( ; ) — Excel ID</option>
+          <option value=",">Pemisah: Koma ( , ) — CSV Standar</option>
+        </select>
+        <button id="downloadFilteredBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition disabled:opacity-40" disabled>
+          <i data-lucide="filter" class="w-4 h-4"></i>
+          <span>CSV (Sesuai Filter)</span>
+        </button>
+        <button id="downloadExcelBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition disabled:opacity-40" disabled>
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Excel (.xlsx)</span>
+        </button>
+        <button id="downloadAllCsvBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition disabled:opacity-40" disabled>
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>CSV (Semua)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Progress Bar -->
+    <div id="progressPanel" class="hidden bg-white rounded-2xl border border-indigo-200 p-4 shadow-xs">
+      <div class="flex items-center justify-between text-xs font-medium text-slate-700 mb-2">
+        <span id="progressText">Memproses file...</span>
+        <span id="progressPct" class="tabular-nums text-indigo-600">0%</span>
+      </div>
+      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-indigo-600 transition-all duration-150" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- File Sources + Dropzone -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+            <i data-lucide="folder-archive" class="w-4 h-4 text-indigo-600"></i>
+            <span>Sumber File yang Diunggah</span>
+            <span id="fileCountBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-700 tabular-nums">0 / 50 file</span>
+          </h2>
+          <div class="flex items-center gap-2 text-xs">
+            <button id="toggleAllFilesBtn" class="text-indigo-600 hover:text-indigo-800 font-medium">Pilih Semua</button>
+            <span class="text-slate-300">|</span>
+            <button id="clearAllFilesBtn" class="text-rose-600 hover:text-rose-800 font-medium">Hapus Semua</button>
+          </div>
+        </div>
+        <div id="fileCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <div id="dropZone" class="xl:col-span-4 bg-white rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-400 p-5 flex flex-col items-center justify-center text-center cursor-pointer transition group">
+        <input id="fileInput" type="file" accept=".zip,.csv,.txt,.xlsx,.xls" multiple class="hidden" />
+        <div class="w-11 h-11 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2 group-hover:scale-105 transition">
+          <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+        </div>
+        <p class="text-xs font-semibold text-slate-700">Upload File ZIP, CSV, atau XLSX (Maks 50 File)</p>
+        <p class="text-[11px] text-slate-500 mt-1">Klik atau tarik file <code>.zip</code>, <code>.csv</code>, atau <code>.xlsx</code> ke sini. File pertama akan menjadi <strong>Tabel Utama (Kiri)</strong> saat mode JOIN.</p>
+      </div>
+    </section>
+
+    <!-- Mode & JOIN Controls -->
+    <section class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-xs space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Mode Gabung:</span>
+          <select id="mergeMode" class="text-xs font-semibold rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="join_left">LEFT JOIN — Gabung ke Samping (Semua Baris Utama)</option>
+            <option value="join_inner">INNER JOIN — Gabung ke Samping (Hanya yang Cocok)</option>
+            <option value="join_outer">FULL OUTER JOIN — Gabung Semua Baris (Utama + Pasangan)</option>
+            <option value="union">UNION ALL — Tumpuk Baris ke Bawah</option>
+          </select>
+
+          <button id="openJoinKeyModalBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            <span id="joinKeysLabel">Pilih Kolom Kunci JOIN (0)</span>
+          </button>
+
+          <select id="baseFileSelect" class="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" title="Pilih file yang dijadikan tabel utama (kiri)">
+            <option value="">Tabel Utama: File Pertama</option>
+          </select>
+        </div>
+
+        <div id="joinStatusBadge" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700 tabular-nums">
+          Mode: LEFT JOIN
+        </div>
+      </div>
+
+      <!-- Search & Filter Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" type="text" placeholder="Cari toko, PLU, nama... (pisahkan koma untuk >1)" class="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button id="applyFilterBtn" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-900 transition">Cari</button>
+          <button id="openColModalBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+            <i data-lucide="columns-3" class="w-3.5 h-3.5"></i>
+            <span id="colCountLabel">Kolom: 0 / 0</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-600">
+          <span>Baris/hal:</span>
+          <select id="pageSizeSelect" class="rounded-lg border border-slate-300 px-2 py-1 bg-white text-xs">
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="250">250</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Baris Hasil Gabung</p>
+        <p id="kpiRows" class="text-xl font-bold text-slate-900 mt-1 tabular-nums">0</p>
+        <p id="kpiRowsSub" class="text-[11px] text-slate-500 mt-0.5">dari 0 total baris</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Kolom Hasil</p>
+        <p id="kpiCols" class="text-xl font-bold text-indigo-600 mt-1 tabular-nums">0</p>
+        <p id="kpiColsSub" class="text-[11px] text-slate-500 mt-0.5">0 file aktif</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Cocok (Matched)</p>
+        <p id="kpiMatched" class="text-xl font-bold text-emerald-600 mt-1 tabular-nums">0</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">ditemukan di file pasangan</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Tidak Cocok</p>
+        <p id="kpiUnmatched" class="text-xl font-bold text-amber-600 mt-1 tabular-nums">0</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">tidak ada di file pasangan</p>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="overflow-x-auto max-h-[60vh]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead id="tableHead" class="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200"></thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="py-12 text-center">
+        <i data-lucide="inbox" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+        <p class="text-sm font-medium text-slate-600">Belum ada data yang dimuat.</p>
+        <p class="text-xs text-slate-400 mt-1">Unggah minimal 2 file <code>.zip</code>, <code>.csv</code>, atau <code>.xlsx</code> untuk melakukan JOIN berdasarkan kolom kunci.</p>
+      </div>
+      <!-- Pagination -->
+      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+        <div id="paginationInfo">Menampilkan 0 baris</div>
+        <div class="flex items-center gap-1.5">
+          <button id="prevPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none">Sebelumnya</button>
+          <span id="pageIndicator" class="px-2 font-medium">Hal 1 / 1</span>
+          <button id="nextPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none">Berikutnya</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MAX_FILES = 50;
+    const MAX_PREVIEW_ROWS = 3000;
+
+    const state = {
+      datasets: [], // { id, name, shortName, delimiter, header, bodyBlob, rowCount, enabled }
+      mergeMode: "join_left", // join_left | join_inner | union
+      joinKeys: new Set(),
+      baseFileId: "",
+      mergedHeaders: [],
+      mergedRows: [], // full in-memory array for fast JOIN preview & export
+      filteredRows: [],
+      visibleCols: [],
+      search: "",
+      page: 1,
+      pageSize: 50,
+      stats: { totalRows: 0, matched: 0, unmatched: 0 }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function showToast(msg, type = "info") {
+      const box = document.createElement("div");
+      const colors = type === "success"
+        ? "bg-emerald-600 text-white"
+        : type === "warning"
+        ? "bg-amber-600 text-white"
+        : type === "error"
+        ? "bg-rose-600 text-white"
+        : "bg-slate-800 text-white";
+      box.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium pointer-events-auto transition-opacity duration-300`;
+      box.textContent = msg;
+      el("toastContainer").appendChild(box);
+      setTimeout(() => {
+        box.style.opacity = "0";
+        setTimeout(() => box.remove(), 300);
+      }, 4000);
+    }
+
+    function setProgress(visible, text = "", pct = 0) {
+      const panel = el("progressPanel");
+      if (!visible) { panel.classList.add("hidden"); return; }
+      panel.classList.remove("hidden");
+      el("progressText").textContent = text;
+      el("progressPct").textContent = `${Math.round(pct)}%`;
+      el("progressBar").style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    }
+
+    function shortFileName(name) {
+      return name.replace(/\.(csv|xlsx|xls|txt)$/i, "").replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 20);
+    }
+
+    function detectDelimiter(headerLine) {
+      const candidates = ["|", ";", ",", "\t"];
+      let best = "|", bestCount = 0;
+      for (const d of candidates) {
+        const c = headerLine.split(d).length - 1;
+        if (c > bestCount) { bestCount = c; best = d; }
+      }
+      return best;
+    }
+
+    function splitCsvLine(line, delim) {
+      if (delim === "|" && !line.includes('"')) return line.split("|");
+      const res = [];
+      let cell = "", inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQ) {
+          if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cell += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === delim) { res.push(cell); cell = ""; }
+          else cell += ch;
+        }
+      }
+      res.push(cell);
+      return res;
+    }
+
+    async function readDatasetRows(ds) {
+      const rows = [];
+      if (ds.bodyBlob.size === 0) return rows;
+      const CHUNK_SIZE = 4 * 1024 * 1024;
+      let offset = 0, leftover = "";
+      const decoder = new TextDecoder("utf-8");
+
+      while (offset < ds.bodyBlob.size) {
+        const end = Math.min(ds.bodyBlob.size, offset + CHUNK_SIZE);
+        const buf = await ds.bodyBlob.slice(offset, end).arrayBuffer();
+        const text = leftover + decoder.decode(buf, { stream: end < ds.bodyBlob.size });
+        const lines = text.split("\n");
+        leftover = end < ds.bodyBlob.size ? lines.pop() : "";
+        for (let i = 0; i < lines.length; i++) {
+          const l = lines[i].replace(/\r$/, "");
+          if (!l.trim()) continue;
+          rows.push(splitCsvLine(l, ds.delimiter));
+        }
+        offset = end;
+      }
+      if (leftover.trim()) rows.push(splitCsvLine(leftover.replace(/\r$/, ""), ds.delimiter));
+      return rows;
+    }
+
+    async function processCsvBlob(fileName, blob) {
+      if (state.datasets.length >= MAX_FILES) {
+        showToast(`Batas maksimal ${MAX_FILES} file tercapai.`, "warning");
+        return false;
+      }
+      const headSlice = await blob.slice(0, 65536).text();
+      const cleanHead = headSlice.replace(/^\uFEFF/, "");
+      const firstNl = cleanHead.indexOf("\n");
+      const headerLine = (firstNl >= 0 ? cleanHead.slice(0, firstNl) : cleanHead).replace(/\r$/, "");
+      if (!headerLine.trim()) { showToast(`File ${fileName} kosong.`, "error"); return false; }
+
+      const delim = detectDelimiter(headerLine);
+      const fileHeader = splitCsvLine(headerLine, delim).map(h => h.trim());
+      const headerByteOffset = new Blob([headSlice.slice(0, firstNl >= 0 ? firstNl + 1 : headSlice.length)]).size;
+      const bodyBlob = firstNl >= 0 ? blob.slice(headerByteOffset) : new Blob([]);
+
+      // Hitung baris cepat
+      const textAll = await bodyBlob.text();
+      const rowCount = textAll.split("\n").filter(l => l.trim() !== "").length;
+
+      const ds = {
+        id: fileName + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        name: fileName,
+        shortName: shortFileName(fileName),
+        delimiter: delim,
+        header: fileHeader,
+        bodyBlob,
+        rowCount,
+        enabled: true
+      };
+      state.datasets.push(ds);
+      if (!state.baseFileId) state.baseFileId = ds.id;
+      return true;
+    }
+
+    async function processExcelBlob(fileName, blob) {
+      if (typeof XLSX === "undefined") { showToast("Library Excel belum termuat.", "error"); return 0; }
+      try {
+        setProgress(true, `Membaca Excel ${fileName}...`, 20);
+        const buf = await blob.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array", raw: true });
+        const sheetNames = wb.SheetNames || [];
+        let added = 0;
+        for (const sName of sheetNames) {
+          if (state.datasets.length >= MAX_FILES) break;
+          const ws = wb.Sheets[sName];
+          if (!ws || !ws["!ref"]) continue;
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+          const nonEmpty = aoa.filter(r => Array.isArray(r) && r.some(c => String(c ?? "").trim() !== ""));
+          if (nonEmpty.length === 0) continue;
+          const pipeText = nonEmpty.map(r => r.map(c => String(c ?? "").replace(/[\r\n|]+/g, " ").trim()).join("|")).join("\n");
+          const displayName = sheetNames.length > 1 ? `${fileName} [${sName}]` : fileName;
+          const ok = await processCsvBlob(displayName, new Blob([pipeText], { type: "text/plain;charset=utf-8" }));
+          if (ok) added++;
+        }
+        return added;
+      } catch (err) {
+        showToast(`Gagal membaca Excel ${fileName}: ${err.message}`, "error");
+        return 0;
+      }
+    }
+
+    async function handleUploadedFiles(fileList) {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+      let added = 0;
+
+      for (const file of files) {
+        if (state.datasets.length >= MAX_FILES) break;
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".zip")) {
+          try {
+            setProgress(true, `Mengekstrak ${file.name}...`, 10);
+            const zip = await JSZip.loadAsync(file);
+            const entries = Object.values(zip.files).filter(e => !e.dir && /\.(csv|txt|xlsx|xls)$/i.test(e.name));
+            for (const entry of entries) {
+              const blob = await entry.async("blob");
+              if (/\.(xlsx|xls)$/i.test(entry.name)) added += await processExcelBlob(entry.name, blob);
+              else if (await processCsvBlob(entry.name, blob)) added++;
+            }
+          } catch (err) {
+            showToast(`Gagal membaca ZIP ${file.name}: ${err.message}`, "error");
+          }
+        } else if (/\.(xlsx|xls)$/i.test(lower)) {
+          added += await processExcelBlob(file.name, file);
+        } else {
+          if (await processCsvBlob(file.name, file)) added++;
+        }
+      }
+
+      if (added > 0) {
+        updateBaseFileSelect();
+        showToast(`Berhasil memuat ${added} file.`, "success");
+        // Auto-detect common key c_store + c_plu jika belum dipilih
+        if (state.joinKeys.size === 0) {
+          const allCols = getAllUniqueColumns();
+          if (allCols.includes("c_store")) state.joinKeys.add("c_store");
+          if (allCols.includes("c_plu")) state.joinKeys.add("c_plu");
+        }
+      }
+
+      await runMerge();
+      setProgress(false);
+    }
+
+    function getAllUniqueColumns() {
+      const set = new Set();
+      state.datasets.filter(d => d.enabled).forEach(d => d.header.forEach(h => set.add(h)));
+      return [...set];
+    }
+
+    function updateBaseFileSelect() {
+      const sel = el("baseFileSelect");
+      const active = state.datasets.filter(d => d.enabled);
+      sel.innerHTML = "";
+      if (active.length === 0) {
+        sel.innerHTML = `<option value="">Tabel Utama: File Pertama</option>`;
+        state.baseFileId = "";
+        return;
+      }
+      if (!active.some(d => d.id === state.baseFileId)) {
+        state.baseFileId = active[0].id;
+      }
+      active.forEach(d => {
+        const opt = document.createElement("option");
+        opt.value = d.id;
+        opt.textContent = `Utama: ${d.name}`;
+        if (d.id === state.baseFileId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function buildKey(row, keyIndices) {
+      return keyIndices.map(idx => (idx >= 0 ? String(row[idx] ?? "").trim() : "")).join("\x1F");
+    }
+
+    async function runMerge() {
+      const active = state.datasets.filter(d => d.enabled);
+      if (active.length === 0) {
+        state.mergedHeaders = [];
+        state.mergedRows = [];
+        state.filteredRows = [];
+        state.stats = { totalRows: 0, matched: 0, unmatched: 0 };
+        renderAll();
+        return;
+      }
+
+      setProgress(true, "Menggabungkan data...", 20);
+      await new Promise(r => setTimeout(r, 10));
+
+      if (state.mergeMode === "union" || active.length === 1 || state.joinKeys.size === 0) {
+        // MODE UNION ALL (tumpuk baris ke bawah)
+        const allHeaders = ["source_file"];
+        active.forEach(d => d.header.forEach(h => { if (!allHeaders.includes(h)) allHeaders.push(h); }));
+        const baseHeaders = allHeaders.slice(1);
+        const rows = [];
+        let total = 0;
+        for (const ds of active) {
+          const dsRows = await readDatasetRows(ds);
+          const colMap = baseHeaders.map(h => ds.header.indexOf(h));
+          for (const r of dsRows) {
+            rows.push([ds.name, ...colMap.map(idx => (idx >= 0 ? (r[idx] ?? "") : ""))]);
+            total++;
+          }
+        }
+        state.mergedHeaders = allHeaders;
+        state.mergedRows = rows;
+        state.stats = { totalRows: total, matched: total, unmatched: 0 };
+      } else {
+        // MODE JOIN (LEFT / INNER / FULL OUTER JOIN)
+        const baseDs = active.find(d => d.id === state.baseFileId) || active[0];
+        const otherDsList = active.filter(d => d.id !== baseDs.id);
+        const keyNames = [...state.joinKeys];
+
+        const baseKeyIndices = keyNames.map(k => baseDs.header.indexOf(k));
+        const baseRows = await readDatasetRows(baseDs);
+
+        // Header gabungan: semua kolom file utama + kolom non-key dari setiap file lain
+        const mergedHeaders = [...baseDs.header];
+        const otherConfigs = [];
+
+        for (let i = 0; i < otherDsList.length; i++) {
+          const ds = otherDsList[i];
+          const rows = await readDatasetRows(ds);
+          const keyIdx = keyNames.map(k => ds.header.indexOf(k));
+
+          // Index map dari file pasangan
+          const map = new Map();
+          for (const r of rows) {
+            const k = buildKey(r, keyIdx);
+            if (!map.has(k)) map.set(k, r);
+          }
+
+          // Pilih kolom selain kunci
+          const extraColIndices = [];
+          ds.header.forEach((h, idx) => {
+            if (!state.joinKeys.has(h)) {
+              extraColIndices.push(idx);
+              const label = mergedHeaders.includes(h) ? `${h}__${ds.shortName}` : h;
+              mergedHeaders.push(label);
+            }
+          });
+
+          otherConfigs.push({ ds, map, keyIdx, extraColIndices, matchedKeys: new Set() });
+          setProgress(true, `Mengindeks ${ds.name}...`, 30 + ((i + 1) / otherDsList.length) * 40);
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        const mergedRows = [];
+        let matched = 0;
+        let unmatched = 0;
+        let totalInputRows = baseRows.length;
+
+        // 1. Proses semua baris dari tabel utama (kiri)
+        for (const br of baseRows) {
+          const k = buildKey(br, baseKeyIndices);
+          let allMatched = true;
+          let anyMatched = false;
+          const extraVals = [];
+
+          for (const cfg of otherConfigs) {
+            const hit = cfg.map.get(k);
+            if (hit) {
+              anyMatched = true;
+              cfg.matchedKeys.add(k);
+              for (const ci of cfg.extraColIndices) extraVals.push(hit[ci] ?? "");
+            } else {
+              allMatched = false;
+              for (let j = 0; j < cfg.extraColIndices.length; j++) extraVals.push("");
+            }
+          }
+
+          const isMatch = state.mergeMode === "join_inner" ? allMatched : anyMatched;
+          if (isMatch) matched++;
+          else unmatched++;
+
+          if (state.mergeMode === "join_inner" && !allMatched) continue;
+          mergedRows.push([...br, ...extraVals]);
+        }
+
+        // 2. Untuk FULL OUTER JOIN: tambahkan baris dari file pasangan yang belum ada di tabel utama
+        if (state.mergeMode === "join_outer") {
+          const addedOuterKeys = new Set();
+          for (let ci = 0; ci < otherConfigs.length; ci++) {
+            const cfg = otherConfigs[ci];
+            for (const [k, otherRow] of cfg.map.entries()) {
+              if (cfg.matchedKeys.has(k) || addedOuterKeys.has(k)) continue;
+              addedOuterKeys.add(k);
+              totalInputRows++;
+              unmatched++;
+
+              // Isi kolom tabel utama dengan kosong, kecuali kolom kunci
+              const baseEmpty = baseDs.header.map(() => "");
+              keyNames.forEach((kn, idx) => {
+                const bi = baseKeyIndices[idx];
+                const oi = cfg.keyIdx[idx];
+                if (bi >= 0 && oi >= 0) baseEmpty[bi] = otherRow[oi] ?? "";
+              });
+
+              // Isi kolom file pasangan
+              const extraVals = [];
+              for (let cj = 0; cj < otherConfigs.length; cj++) {
+                const otherCfg = otherConfigs[cj];
+                const hit = otherCfg.map.get(k);
+                if (hit) {
+                  otherCfg.matchedKeys.add(k);
+                  for (const colIdx of otherCfg.extraColIndices) extraVals.push(hit[colIdx] ?? "");
+                } else {
+                  for (let j = 0; j < otherCfg.extraColIndices.length; j++) extraVals.push("");
+                }
+              }
+
+              mergedRows.push([...baseEmpty, ...extraVals]);
+            }
+          }
+        }
+
+        state.mergedHeaders = mergedHeaders;
+        state.mergedRows = mergedRows;
+        state.stats = { totalRows: totalInputRows, matched, unmatched };
+      }
+
+      // Reset kolom visible jika ada perubahan struktur
+      state.visibleCols = state.mergedHeaders.slice(0, 20);
+      applySearchFilter();
+      setProgress(false);
+    }
+
+    function applySearchFilter() {
+      const terms = state.search.split(",").map(t => t.trim().toLowerCase()).filter(Boolean);
+      if (terms.length === 0) {
+        state.filteredRows = state.mergedRows;
+      } else {
+        state.filteredRows = state.mergedRows.filter(row => {
+          const joined = row.join(" ").toLowerCase();
+          return terms.some(t => joined.includes(t));
+        });
+      }
+      state.page = 1;
+      renderAll();
+    }
+
+    function renderFileCards() {
+      const grid = el("fileCardsGrid");
+      el("fileCountBadge").textContent = `${state.datasets.length} / ${MAX_FILES} file`;
+      grid.innerHTML = "";
+      if (state.datasets.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-6 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-xs text-slate-500">Belum ada file diunggah.</div>`;
+        return;
+      }
+      state.datasets.forEach((ds, idx) => {
+        const isBase = state.mergeMode !== "union" && ds.id === state.baseFileId;
+        const card = document.createElement("div");
+        card.className = `flex items-start gap-2.5 p-2.5 rounded-xl border transition select-none ${
+          !ds.enabled ? "border-slate-200 bg-slate-50 opacity-60" : isBase ? "border-indigo-500 bg-indigo-50/70" : "border-slate-300 bg-white"
+        }`;
+        card.innerHTML = `
+          <input type="checkbox" ${ds.enabled ? "checked" : ""} class="mt-0.5 rounded text-indigo-600 cursor-pointer" />
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold text-slate-800 truncate" title="${ds.name}">${ds.name}</p>
+            <div class="mt-1 flex items-center gap-1 flex-wrap">
+              <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-emerald-100 text-emerald-800 tabular-nums">${ds.rowCount.toLocaleString("id-ID")} brs</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-slate-100 text-slate-700">${ds.header.length} kol</span>
+              ${isBase ? `<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-indigo-600 text-white">Utama (Kiri)</span>` : ""}
+            </div>
+          </div>
+          <button type="button" data-remove-idx="${idx}" title="Hapus file" class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        `;
+        card.querySelector("input").addEventListener("change", async (e) => {
+          state.datasets[idx].enabled = e.target.checked;
+          updateBaseFileSelect();
+          await runMerge();
+        });
+        card.querySelector("[data-remove-idx]").addEventListener("click", async () => {
+          state.datasets.splice(idx, 1);
+          updateBaseFileSelect();
+          await runMerge();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderKPIs() {
+      el("kpiRows").textContent = state.filteredRows.length.toLocaleString("id-ID");
+      el("kpiRowsSub").textContent = `dari ${state.stats.totalRows.toLocaleString("id-ID")} baris awal`;
+      el("kpiCols").textContent = state.mergedHeaders.length.toLocaleString("id-ID");
+      el("kpiColsSub").textContent = `${state.datasets.filter(d => d.enabled).length} file aktif`;
+      el("kpiMatched").textContent = state.stats.matched.toLocaleString("id-ID");
+      el("kpiUnmatched").textContent = state.stats.unmatched.toLocaleString("id-ID");
+
+      const keys = [...state.joinKeys];
+      el("joinKeysLabel").textContent = keys.length > 0 ? `Kunci JOIN (${keys.length}): ${keys.join(", ")}` : "Pilih Kolom Kunci JOIN (0)";
+      const modeText = state.mergeMode === "join_left"
+        ? "LEFT JOIN"
+        : state.mergeMode === "join_inner"
+        ? "INNER JOIN"
+        : state.mergeMode === "join_outer"
+        ? "FULL OUTER JOIN"
+        : "UNION ALL";
+      el("joinStatusBadge").textContent = `Mode: ${modeText}`;
+
+      const hasData = state.filteredRows.length > 0;
+      el("downloadAllCsvBtn").disabled = state.mergedRows.length === 0;
+      el("downloadFilteredBtn").disabled = !hasData;
+      el("downloadExcelBtn").disabled = !hasData;
+    }
+
+    function renderTable() {
+      const thead = el("tableHead");
+      const tbody = el("tableBody");
+      const colIndices = state.visibleCols.map(c => state.mergedHeaders.indexOf(c)).filter(i => i >= 0);
+
+      el("colCountLabel").textContent = `Kolom: ${colIndices.length} / ${state.mergedHeaders.length}`;
+      thead.innerHTML = "";
+      if (colIndices.length > 0) {
+        const tr = document.createElement("tr");
+        colIndices.forEach(idx => {
+          const name = state.mergedHeaders[idx];
+          const isKey = state.mergeMode !== "union" && state.joinKeys.has(name);
+          const th = document.createElement("th");
+          th.className = `px-3 py-2.5 font-semibold whitespace-nowrap ${isKey ? "bg-indigo-100 text-indigo-900" : ""}`;
+          th.textContent = isKey ? `🔑 ${name}` : name;
+          tr.appendChild(th);
+        });
+        thead.appendChild(tr);
+      }
+
+      const previewSource = state.filteredRows.slice(0, MAX_PREVIEW_ROWS);
+      const total = previewSource.length;
+      const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+      const start = (state.page - 1) * state.pageSize;
+      const end = Math.min(total, start + state.pageSize);
+      const slice = previewSource.slice(start, end);
+
+      tbody.innerHTML = "";
+      if (slice.length === 0) {
+        el("emptyState").classList.remove("hidden");
+      } else {
+        el("emptyState").classList.add("hidden");
+        const frag = document.createDocumentFragment();
+        for (const row of slice) {
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-indigo-50/40 transition-colors";
+          for (const idx of colIndices) {
+            const td = document.createElement("td");
+            const val = row[idx] ?? "";
+            td.className = "px-3 py-2 whitespace-nowrap text-slate-700 max-w-[240px] truncate";
+            td.title = val;
+            td.textContent = val;
+            tr.appendChild(td);
+          }
+          frag.appendChild(tr);
+        }
+        tbody.appendChild(frag);
+      }
+
+      el("paginationInfo").textContent = total === 0
+        ? "Menampilkan 0 baris"
+        : `Menampilkan ${(start + 1).toLocaleString("id-ID")} - ${end.toLocaleString("id-ID")} dari ${total.toLocaleString("id-ID")} baris preview`;
+      el("pageIndicator").textContent = `Hal ${state.page} / ${totalPages}`;
+      el("prevPageBtn").disabled = state.page <= 1;
+      el("nextPageBtn").disabled = state.page >= totalPages;
+    }
+
+    function renderAll() {
+      renderFileCards();
+      renderKPIs();
+      renderTable();
+    }
+
+    function exportCsv(rows) {
+      if (rows.length === 0) return;
+      const delim = el("exportDelimiter").value;
+      const esc = (v) => {
+        const s = String(v ?? "");
+        return (s.includes(delim) || s.includes('"') || s.includes("\n")) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const lines = ["\uFEFF" + state.mergedHeaders.map(esc).join(delim)];
+      for (const r of rows) lines.push(r.map(esc).join(delim));
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hasil_${state.mergeMode}_${rows.length}_baris.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Berhasil mengunduh ${rows.length.toLocaleString("id-ID")} baris ke CSV.`, "success");
+    }
+
+    function exportExcel() {
+      if (state.filteredRows.length === 0) return;
+      try {
+        const aoa = [state.mergedHeaders, ...state.filteredRows];
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Hasil_Gabung");
+        XLSX.writeFile(wb, `hasil_${state.mergeMode}_${state.filteredRows.length}_baris.xlsx`);
+        showToast(`Berhasil mengunduh ${state.filteredRows.length.toLocaleString("id-ID")} baris ke Excel.`, "success");
+      } catch (err) {
+        showToast(`Gagal membuat Excel: ${err.message}`, "error");
+      }
+    }
+
+    // Event Listeners
+    el("mergeMode").addEventListener("change", async (e) => {
+      state.mergeMode = e.target.value;
+      await runMerge();
+    });
+    el("baseFileSelect").addEventListener("change", async (e) => {
+      state.baseFileId = e.target.value;
+      await runMerge();
+    });
+    el("applyFilterBtn").addEventListener("click", () => { state.search = el("searchInput").value; applySearchFilter(); });
+    el("searchInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { state.search = el("searchInput").value; applySearchFilter(); } });
+    el("pageSizeSelect").addEventListener("change", (e) => { state.pageSize = Number(e.target.value); state.page = 1; renderTable(); });
+    el("prevPageBtn").addEventListener("click", () => { if (state.page > 1) { state.page--; renderTable(); } });
+    el("nextPageBtn").addEventListener("click", () => { state.page++; renderTable(); });
+    el("downloadAllCsvBtn").addEventListener("click", () => exportCsv(state.mergedRows));
+    el("downloadFilteredBtn").addEventListener("click", () => exportCsv(state.filteredRows));
+    el("downloadExcelBtn").addEventListener("click", exportExcel);
+
+    el("toggleAllFilesBtn").addEventListener("click", async () => {
+      if (state.datasets.length === 0) return;
+      const allEnabled = state.datasets.every(d => d.enabled);
+      state.datasets.forEach(d => d.enabled = !allEnabled);
+      updateBaseFileSelect();
+      await runMerge();
+    });
+    el("clearAllFilesBtn").addEventListener("click", async () => {
+      state.datasets = [];
+      state.baseFileId = "";
+      state.joinKeys.clear();
+      updateBaseFileSelect();
+      await runMerge();
+      showToast("Semua file telah dihapus.", "info");
+    });
+
+    // Dropzone
+    el("dropZone").addEventListener("click", () => el("fileInput").click());
+    el("fileInput").addEventListener("change", (e) => { if (e.target.files.length) handleUploadedFiles(e.target.files); e.target.value = ""; });
+    el("dropZone").addEventListener("dragover", (e) => { e.preventDefault(); el("dropZone").classList.add("border-indigo-500", "bg-indigo-50/40"); });
+    el("dropZone").addEventListener("dragleave", () => { el("dropZone").classList.remove("border-indigo-500", "bg-indigo-50/40"); });
+    el("dropZone").addEventListener("drop", (e) => {
+      e.preventDefault();
+      el("dropZone").classList.remove("border-indigo-500", "bg-indigo-50/40");
+      if (e.dataTransfer.files.length) handleUploadedFiles(e.dataTransfer.files);
+    });
+
+    // JOIN Key Modal
+    el("openJoinKeyModalBtn").addEventListener("click", () => {
+      const cols = getAllUniqueColumns();
+      if (cols.length === 0) { showToast("Unggah file terlebih dahulu.", "info"); return; }
+      const grid = el("joinKeyCheckboxGrid");
+      grid.innerHTML = "";
+      cols.forEach(h => {
+        const lbl = document.createElement("label");
+        lbl.className = "flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-indigo-50 cursor-pointer";
+        lbl.innerHTML = `<input type="checkbox" value="${h}" ${state.joinKeys.has(h) ? "checked" : ""} class="rounded text-indigo-600" /> <span class="truncate" title="${h}">${h}</span>`;
+        lbl.querySelector("input").addEventListener("change", () => {
+          el("joinKeyModalCount").textContent = `${grid.querySelectorAll("input:checked").length} kolom kunci dipilih`;
+        });
+        grid.appendChild(lbl);
+      });
+      el("joinKeyModalCount").textContent = `${state.joinKeys.size} kolom kunci dipilih`;
+      el("joinKeyModal").classList.remove("hidden");
+    });
+    el("closeJoinKeyModalBtn").addEventListener("click", () => el("joinKeyModal").classList.add("hidden"));
+    el("presetStorePluBtn").addEventListener("click", () => {
+      const preset = ["c_store", "c_plu"];
+      el("joinKeyCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = preset.includes(cb.value); });
+      el("joinKeyModalCount").textContent = `${el("joinKeyCheckboxGrid").querySelectorAll("input:checked").length} kolom kunci dipilih`;
+    });
+    el("presetPluOnlyBtn").addEventListener("click", () => {
+      el("joinKeyCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = cb.value === "c_plu"; });
+      el("joinKeyModalCount").textContent = `${el("joinKeyCheckboxGrid").querySelectorAll("input:checked").length} kolom kunci dipilih`;
+    });
+    el("clearJoinKeysBtn").addEventListener("click", () => {
+      el("joinKeyCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = false; });
+      el("joinKeyModalCount").textContent = "0 kolom kunci dipilih";
+    });
+    el("applyJoinKeysBtn").addEventListener("click", async () => {
+      const chosen = new Set();
+      el("joinKeyCheckboxGrid").querySelectorAll("input:checked").forEach(cb => chosen.add(cb.value));
+      if (chosen.size === 0) { showToast("Pilih minimal 1 kolom kunci JOIN.", "warning"); return; }
+      state.joinKeys = chosen;
+      el("joinKeyModal").classList.add("hidden");
+      await runMerge();
+      showToast(`JOIN diperbarui menggunakan ${chosen.size} kolom kunci.`, "success");
+    });
+
+    // Column Picker Modal
+    el("openColModalBtn").addEventListener("click", () => {
+      if (state.mergedHeaders.length === 0) { showToast("Belum ada data untuk dipilih kolomnya.", "info"); return; }
+      const grid = el("colCheckboxGrid");
+      grid.innerHTML = "";
+      state.mergedHeaders.forEach(h => {
+        const lbl = document.createElement("label");
+        lbl.className = "flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer";
+        lbl.innerHTML = `<input type="checkbox" value="${h}" ${state.visibleCols.includes(h) ? "checked" : ""} class="rounded text-indigo-600" /> <span class="truncate" title="${h}">${h}</span>`;
+        grid.appendChild(lbl);
+      });
+      el("colModal").classList.remove("hidden");
+    });
+    el("closeColModalBtn").addEventListener("click", () => el("colModal").classList.add("hidden"));
+    el("selectCompactColsBtn").addEventListener("click", () => {
+      const compact = ["c_store", "c_plu", "nama_plu", "dept", "kat", "qty_tgt_sls", "qty_sls", "rp_tgt_sls", "rp_sls"];
+      el("colCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = compact.some(k => cb.value.startsWith(k)); });
+    });
+    el("selectAllColsBtn").addEventListener("click", () => {
+      el("colCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = true; });
+    });
+    el("clearColsBtn").addEventListener("click", () => {
+      const min = [...state.joinKeys];
+      el("colCheckboxGrid").querySelectorAll("input").forEach(cb => { cb.checked = min.includes(cb.value); });
+    });
+    el("applyColsBtn").addEventListener("click", () => {
+      const chosen = [];
+      el("colCheckboxGrid").querySelectorAll("input:checked").forEach(cb => chosen.push(cb.value));
+      if (chosen.length === 0) { showToast("Pilih minimal 1 kolom.", "error"); return; }
+      state.visibleCols = chosen;
+      el("colModal").classList.add("hidden");
+      renderTable();
+    });
+
+    // Init
+    renderAll();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
