@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Upload &amp; Replace Sheet — PRODSUS PIC VIKO</title>
+  <title>Upload &amp; Replace Sheet — SALES HARIAN LINDA</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -29,12 +29,12 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Upload &amp; Replace Sheet</h1>
-          <p class="text-xs text-slate-500 truncate">Target: <span class="font-medium text-slate-700">PRODSUS PIC VIKO</span></p>
+          <p class="text-xs text-slate-500 truncate">Target: <span class="font-medium text-slate-700">SALES HARIAN LINDA</span></p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <a href="https://docs.google.com/spreadsheets/d/1NJpuTCDjWSCF9d6yN4T9d8s4UsXbXkD1lURTsSNMcZ8/edit" target="_blank" rel="noopener noreferrer"
+        <a href="https://docs.google.com/spreadsheets/d/1AElLLhwxjPZ-uLZr9HvDJSVFl9EnboaxDePafrb8sFs/edit" target="_blank" rel="noopener noreferrer"
            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
           <i data-lucide="external-link" class="w-3.5 h-3.5 text-emerald-600"></i>
           <span>Buka Google Sheet</span>
@@ -287,7 +287,7 @@
 
       <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 scrollbar-thin">
         <ol class="list-decimal list-inside space-y-1.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-          <li>Buka spreadsheet <strong>PRODSUS PIC VIKO</strong>, lalu klik menu <strong>Ekstensi &rarr; Apps Script</strong>.</li>
+          <li>Buka spreadsheet <strong>SALES HARIAN LINDA</strong>, lalu klik menu <strong>Ekstensi &rarr; Apps Script</strong>.</li>
           <li>Hapus kode bawaan di <code>Code.gs</code>, lalu salin dan tempel kode di bawah ini.</li>
           <li>Klik <strong>Terapkan (Deploy) &rarr; Deployment baru</strong>, pilih jenis <strong>Aplikasi web (Web app)</strong>.</li>
           <li>Setel <em>Jalankan sebagai</em>: <strong>Saya (Me)</strong> dan <em>Yang memiliki akses</em>: <strong>Siapa saja (Anyone)</strong>, lalu klik Terapkan &amp; izinkan akses.</li>
@@ -312,73 +312,78 @@
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <script>
-    const SPREADSHEET_ID = "1NJpuTCDjWSCF9d6yN4T9d8s4UsXbXkD1lURTsSNMcZ8";
-    const LOCKED_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyExixGGhVgyMESKcipPbqq9P2tXoRsnQ_JLnmNOXny8x3DmUNcySss7lm4r3Cca0O_FQ/exec";
+    const SPREADSHEET_ID = "1AElLLhwxjPZ-uLZr9HvDJSVFl9EnboaxDePafrb8sFs";
+    const LOCKED_WEBAPP_URL = "https://script.google.com/macros/s/AKfycby7gluG8Uh23nTost2V6FzOuWc5sKYIboXUxEvYPGksCoPGvaP4XqGLWV1wSUNWmCbZ/exec";
     const CHUNK_SIZE = 2000;
 
-    // Grounded schemas from PRODSUS PIC VIKO (13 sheets)
+    // Grounded schemas from SALES HARIAN LINDA (13 sheets)
     const SHEET_SCHEMAS = [
       {
-            "name": "PRODSUS BLN INI BERJALAN",
-            "headerRows": 1,
-            "columns": [
-                  "PRODSUS",
-                  "KODE TOKO",
-                  "SPD QTY",
-                  "SPD",
-                  "Rusak Rp",
-                  "Rusak %",
-                  "NKL",
-                  "NET MARGIN",
-                  "AS",
-                  "AM",
-                  "TIPE KELAS",
-                  "NET MINUS",
-                  "TOKO MODUL",
-                  "b",
-                  "a"
-            ]
+        name: "SALES HARIAN BERJALAN",
+        headerRows: 1,
+        columns: ["kdcab","shop","nama","spv","mgr","tanggal","nett","hpp","apc","margin","psn_margin","struk","struk_pembanding","nett_pembanding","margin_pembanding","psn_margin_pembanding","growth","hari_jual","rowKey"]
       },
       {
-            "name": "PRODSUS LM CLOSING",
-            "headerRows": 1,
-            "columns": [
-                  "PRODSUS",
-                  "KODE TOKO",
-                  "SPD QTY",
-                  "SPD",
-                  "Rusak Rp",
-                  "Rusak %",
-                  "NKL",
-                  "NET MARGIN",
-                  "AS",
-                  "AM",
-                  "TIPE KELAS",
-                  "NET MINUS",
-                  "TOKO MODUL"
-            ]
+        name: "ACH-HO",
+        headerRows: 3,
+        columns: ["AS","AM","WILAYAH","TIPE TOKO","KDTK","NAMA TOKO","TGL PKM","TARGET DRY-OFFLINE","TARGET FOOD-OFFLINE","TARGET DRY-ONLINE","TARGET FOOD-ONLINE","TARGET VIRTUAL","TARGET %GM","ACH DRY-OFFLINE","ACH FOOD-OFFLINE","ACH DRY-ONLINE","ACH FOOD-ONLINE","ACH VIRTUAL","ACH %GM","%GM DRY-OFFLINE","%GM FOOD-OFFLINE","%GM DRY-ONLINE","%GM FOOD-ONLINE","%GM VIRTUAL","CEK TP"]
       },
       {
-            "name": "STANDART BARISTA",
-            "headerRows": 1,
-            "columns": [
-                  "KODE",
-                  "TOKO",
-                  "AS",
-                  "AM",
-                  "STD BARISTA",
-                  "JML BARISTA",
-                  "SELISIH",
-                  "CPD L3M",
-                  "CPD OKT",
-                  "TGL OPENING",
-                  "JAM OPR PC",
-                  "KODE",
-                  "POINT COFFEE BASE",
-                  "KET"
-            ]
+        name: "IDM & KOMPETITOR",
+        headerRows: 1,
+        columns: ["NO","brand","NAMA TOKO","SUB CLAS","wilayah","SPD","JOP ( BUKA)","JOP ( TUTUP )","koordinat"]
+      },
+      {
+        name: "SPD BERJALAN",
+        headerRows: 1,
+        columns: ["shop","nama","spv","mgr","nett","hpp","apc","margin","psn_margin","struk","struk_pembanding","nett_pembanding","margin_pembanding","psn_margin_pembanding","growth","hari_jual","rowKey"]
+      },
+      {
+        name: "SALES HARIAN BULAN LALU",
+        headerRows: 1,
+        columns: ["kdcab","shop","nama","spv","mgr","tanggal","nett","hpp","apc","margin","psn_margin","struk","struk_pembanding","nett_pembanding","margin_pembanding","psn_margin_pembanding","growth","hari_jual","rowKey"]
+      },
+      {
+        name: "SPD BULAN LALU",
+        headerRows: 1,
+        columns: ["shop","nama","spv","mgr","nett","hpp","apc","margin","psn_margin","struk","struk_pembanding","nett_pembanding","margin_pembanding","psn_margin_pembanding","growth","hari_jual","rowKey"]
+      },
+      {
+        name: "SALES HARIAN TAHUN LALU",
+        headerRows: 1,
+        columns: ["kdcab","shop","nama","spv","mgr","tanggal","nett","hpp","apc","margin","psn_margin","struk","struk_pembanding","nett_pembanding","margin_pembanding","psn_margin_pembanding","growth","hari_jual","rowKey"]
+      },
+      {
+        name: "HARIAN CABANG",
+        headerRows: 1,
+        columns: ["TGL","SPD LM2","SPD LM1","TARGET","SPD BULAN INI"]
+      },
+      {
+        name: "SPD TAHUN LALU",
+        headerRows: 1,
+        columns: ["shop","nama","spv","mgr","nett","hpp","apc","margin","psn_margin","struk","struk_pembanding","nett_pembanding","margin_pembanding","psn_margin_pembanding","growth","hari_jual","rowKey"]
+      },
+      {
+        name: "LAYOUT DAN MAPS",
+        headerRows: 1,
+        columns: ["TOKO","NAMA","WILAYAH","AS","AM","TIPE","TITIK KORDINAT","LAYOUT","TIPE HARGA"]
+      },
+      {
+        name: "RAB TOKO",
+        headerRows: 1,
+        columns: ["KODE","TOKO","AS","AM","TGL GO","RAB","SPD","ACH RAB","KET"]
+      },
+      {
+        name: "PNL TOKO",
+        headerRows: 1,
+        columns: ["KDTK_BLN_THN","KODE","TOKO","TAHUN_BULAN","PNL","KET PNL","SPD","STD","APC","% MRG","AS","AM","WILAYAH","SUBCLASS"]
+      },
+      {
+        name: "STRUKTUR",
+        headerRows: 1,
+        columns: ["KODE","TOKO","AM","AS","KAB","TIPE TOKO","AREA MANAGER","AREA SPV","as"]
       }
-]
+    ];
 
     const GAS_CODE = `const SPREADSHEET_ID = "${SPREADSHEET_ID}";
 
