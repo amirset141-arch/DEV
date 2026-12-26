@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto-Merge Nama Supplier (Master SUPCO) - G305 Portal</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS with Styling -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <!-- JSZip for .zip archive support -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#005eb8',
+              600: '#004c97',
+              700: '#003a75',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased p-3 sm:p-5">
+
+  <div class="max-w-6xl mx-auto space-y-4">
+
+    <!-- NOTIFICATION BANNER -->
+    <div id="toastBanner" class="hidden rounded-xl p-3.5 text-sm font-medium shadow-sm border transition-all duration-200 flex items-start justify-between gap-3">
+      <div id="toastMessage" class="flex items-center gap-2"></div>
+      <button type="button" onclick="hideToast()" class="text-current opacity-70 hover:opacity-100 font-bold px-1">&times;</button>
+    </div>
+
+    <!-- HEADER -->
+    <header class="bg-white rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-brand-500 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold text-brand-500 tracking-tight">Auto-Merge Nama Supplier (Master SUPCO)</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+          Otomatis mengisi kolom <code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">NAMA_SUP</code> berdasarkan kode <code class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono text-xs">SUPCO</code>. Mendukung Excel, CSV, dan <strong>.ZIP</strong>.
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 self-start sm:self-auto">
+        <span id="masterBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+          Memuat Master SUPCO...
+        </span>
+        <button id="btnReloadMaster" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:border-brand-500 hover:text-brand-500 hover:bg-brand-50 transition">
+          Refresh Master
+        </button>
+      </div>
+    </header>
+
+    <!-- ERROR / INFO MASTER ALERT -->
+    <div id="masterErrorBox" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed"></div>
+
+    <!-- STEP 1: UPLOAD FILE HARIAN / ZIP -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-slate-800">1. Upload File Laporan / Data Supplier (.XLSX, .CSV, atau .ZIP)</h2>
+        <span id="dailyBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+          Menunggu File
+        </span>
+      </div>
+
+      <div id="dzDaily" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 hover:bg-brand-50/50 rounded-xl p-5 sm:p-6 text-center cursor-pointer transition">
+        <input type="file" id="fileDaily" accept=".xlsx,.xls,.csv,.zip" class="hidden" />
+        <div class="mx-auto w-10 h-10 mb-2 rounded-full bg-brand-100 text-brand-500 flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+        </div>
+        <p class="text-sm font-bold text-brand-500">Klik atau seret file Excel, CSV, atau ZIP ke sini</p>
+        <p class="text-xs text-slate-500 mt-1">
+          Otomatis membaca file di dalam <span class="font-semibold">.ZIP</span>, mengisi <span class="font-semibold">NAMA_SUP</span>, dan mengunci kolom <span class="font-semibold">SUPCO</span> sebagai format Text (<code class="font-mono">@</code>)
+        </p>
+      </div>
+
+      <!-- PANEL KHUSUS ARSIP ZIP -->
+      <div id="zipPanel" class="hidden mt-3 bg-blue-50 border border-blue-200 rounded-xl p-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="text-xs sm:text-sm text-blue-900">
+            <span class="font-bold">Arsip ZIP Terdeteksi:</span>
+            <span id="zipArchiveInfo">-</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="zipEntrySelect" class="text-xs font-bold text-blue-900 whitespace-nowrap">Pilih File dalam ZIP:</label>
+            <select id="zipEntrySelect" class="px-2.5 py-1.5 text-xs rounded-lg border border-blue-300 bg-white text-slate-800 font-medium max-w-xs sm:max-w-sm">
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="dailyInfo" class="hidden mt-3 bg-slate-100 rounded-lg px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+        <span id="dailySummary" class="font-medium text-slate-700">-</span>
+        <span id="detectedColsSummary" class="font-semibold text-brand-500"></span>
+      </div>
+    </section>
+
+    <!-- STEP 2: PENGATURAN NAMA_SUP & DOWNLOAD -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-slate-800">2. Pengaturan Kolom <code class="text-brand-500 font-mono">NAMA_SUP</code> &amp; Download Hasil</h2>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-600 border border-brand-200">
+          Target Kolom: NAMA_SUP
+        </span>
+      </div>
+
+      <!-- PANEL DETEKSI KOLOM NAMA_SUP EKSISTING (REPLACE VS INSERT) -->
+      <div id="conflictPanel" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3.5 sm:p-4 mb-4">
+        <div class="text-xs sm:text-sm font-bold text-amber-900 mb-2.5 flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-amber-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+          </svg>
+          <span>Terdeteksi kolom <strong id="detectedColNames" class="underline">-</strong> sudah ada di file upload. Pilih tindakan:</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <label class="flex items-start gap-2.5 bg-white border border-amber-300 rounded-lg p-3 cursor-pointer hover:border-brand-500 transition">
+            <input type="radio" name="mergeMode" value="replace" checked class="mt-0.5 w-4 h-4 accent-brand-500 cursor-pointer" />
+            <div>
+              <span class="block text-xs sm:text-sm font-bold text-slate-800">Replace (Timpa Kolom yang Sudah Ada)</span>
+              <span class="block text-xs text-slate-500 mt-0.5">Menimpa isi kolom lama dengan <strong>NAMA_SUP</strong> terbaru dari Master SUPCO (ditandai kuning).</span>
+            </div>
+          </label>
+          <label class="flex items-start gap-2.5 bg-white border border-amber-300 rounded-lg p-3 cursor-pointer hover:border-brand-500 transition">
+            <input type="radio" name="mergeMode" value="insert" class="mt-0.5 w-4 h-4 accent-brand-500 cursor-pointer" />
+            <div>
+              <span class="block text-xs sm:text-sm font-bold text-slate-800">Insert Kolom Baru</span>
+              <span class="block text-xs text-slate-500 mt-0.5">Menyisipkan kolom <strong>NAMA_SUP</strong> baru pada posisi pilihan tanpa mengubah kolom lama.</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- BAR POSISI INSERT & TOMBOL DOWNLOAD -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-200 mb-4">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <label for="posOption" class="text-xs sm:text-sm font-bold text-slate-700 whitespace-nowrap">Posisi Insert <code class="font-mono text-brand-500">NAMA_SUP</code>:</label>
+          <select id="posOption" disabled class="px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 max-w-full sm:w-80">
+            <option value="end">-- Upload file laporan terlebih dahulu --</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="btnDownloadXlsx" type="button" disabled class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Download Excel (.xlsx)</span>
+          </button>
+          <button id="btnDownloadCsv" type="button" disabled class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-brand-500 hover:bg-brand-600 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Download CSV (|)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KARTU STATISTIK -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-500">Total Baris SUPCO</div>
+          <div id="statTotal" class="text-lg sm:text-xl font-bold text-slate-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-500">Cocok dengan Master</div>
+          <div id="statMatched" class="text-lg sm:text-xl font-bold text-emerald-600 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-500">Tidak Ditemukan di Master</div>
+          <div id="statUnmatched" class="text-lg sm:text-xl font-bold text-rose-600 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-500">Status Master SUPCO</div>
+          <div id="statMasterCount" class="text-xs sm:text-sm font-bold text-slate-700 mt-1.5 truncate">Memuat...</div>
+        </div>
+      </div>
+
+      <!-- DAFTAR SUPCO TIDAK COCOK -->
+      <div id="unmatchedBox" class="hidden mb-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg p-3 text-xs leading-relaxed"></div>
+
+      <!-- LEGEND WARNA PREVIEW -->
+      <div id="legendBox" class="hidden flex-wrap items-center gap-4 text-xs text-slate-600 mb-2">
+        <span class="font-semibold">Keterangan Warna Preview:</span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-blue-100 border border-blue-400 inline-block"></span>
+          <span>Kolom Baru (Insert NAMA_SUP)</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-sm bg-amber-100 border border-amber-400 inline-block"></span>
+          <span>Kolom Diperbarui (Replace NAMA_SUP)</span>
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px]">@ Text</span>
+          <span>Kolom SUPCO terkunci sebagai Text</span>
+        </span>
+      </div>
+
+      <!-- PREVIEW TABEL -->
+      <div class="overflow-x-auto max-h-96 border border-slate-200 rounded-xl custom-scrollbar">
+        <table id="previewTable" class="w-full border-collapse text-xs whitespace-nowrap">
+          <thead class="bg-slate-100 sticky top-0 z-10">
+            <tr>
+              <th class="px-3 py-2.5 text-left font-medium text-slate-400 border-b border-slate-200">
+                Upload file Excel, CSV, atau ZIP di atas untuk melihat preview hasil pengisian NAMA_SUP...
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI GOOGLE SHEETS MASTER SUPCO (HANYA KOLOM B: SUPCO & C: NAMA_SUP)
+    // =========================================================================
+    const SHEET_ID = '1V_NEyRmTwGd3hdTtYP89aNOWEd0ufKZ6MKaxYAlPFuw';
+    const SHEET_NAME = 'SUPCO';
+    const TQ_QUERY = encodeURIComponent('select B,C');
+    const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}&tq=${TQ_QUERY}`;
+    const EXPORT_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
+
+    let masterMap = {}; // { "SUPCO_CODE": "NAMA_SUP" }
+    let masterCount = 0;
+    let dailyWorkbook = null;
+    let dailyFileName = '';
+    let processedSheetData = null;
+
+    // State khusus file arsip ZIP
+    let zipEntriesCache = [];
+    let zipBaseName = '';
+
+    // Daftar header kunci pencocokan SUPCO di file upload
+    const SUPCO_KEY_HEADERS = [
+      'SUPCO', 'KODE_SUPCO', 'KODE SUPCO', 'SUPPLIER', 'KODE_SUPPLIER', 'KODE SUPPLIER', 'SUPP', 'KODE_SUPP', 'KODE SUPP'
+    ];
+
+    // Daftar alias kolom NAMA_SUP yang sudah ada di file upload
+    const NAMA_SUP_ALIASES = [
+      'NAMA_SUP', 'NAMA SUP', 'NAMA SUPPLIER', 'NAMA_SUPPLIER', 'SUPPLIER NAME', 'SUPPLIER_NAME', 'NAMA SUPP'
+    ];
+
+    // Daftar kolom yang wajib dipaksa menjadi format TEXT (@)
+    const TEXT_FORCE_HEADERS = new Set([
+      ...SUPCO_KEY_HEADERS,
+      'NPWP', 'NITKU', 'PRDCD', 'PLU', 'CATCOD'
+    ]);
+
+    // =========================================================================
+    // INDEXEDDB CACHE (KHUSUS MAP SUPCO -> NAMA_SUP)
+    // =========================================================================
+    const DB_NAME = 'g305_master_nama_sup_db';
+    const STORE_NAME = 'nama_sup_store';
+    const RECORD_KEY = 'sheet_supco_nama_v1';
+
+    function openSupcoDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB tidak didukung'));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveSupcoCache(mapObj) {
+      try {
+        const db = await openSupcoDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put({
+            map: mapObj,
+            updatedAt: new Date().toISOString()
+          }, RECORD_KEY);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function loadSupcoCache() {
+      try {
+        const db = await openSupcoDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(RECORD_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // =========================================================================
+    // CUSTOM TOAST NOTIFICATION
+    // =========================================================================
+    function showToast(msg, type = 'error') {
+      const banner = document.getElementById('toastBanner');
+      const msgEl = document.getElementById('toastMessage');
+      banner.classList.remove('hidden', 'bg-red-50', 'border-red-300', 'text-red-800', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-800', 'bg-amber-50', 'border-amber-300', 'text-amber-800');
+
+      if (type === 'success') {
+        banner.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-800');
+      } else if (type === 'warn') {
+        banner.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-800');
+      } else {
+        banner.classList.add('bg-red-50', 'border-red-300', 'text-red-800');
+      }
+
+      msgEl.innerHTML = msg;
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // PARSER CSV RINGAN & CEPAT
+    // =========================================================================
+    function parseCsvFast(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = '';
+          } else if (ch === '\r') {
+            if (text[i + 1] === '\n') i++;
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else if (ch === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field !== '' || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function normalizeSupco(val) {
+      let s = String(val ?? '').trim().toUpperCase();
+      if (/^\d+\.0+$/.test(s)) {
+        s = s.replace(/\.0+$/, '');
+      }
+      return s;
+    }
+
+    function formatAsTextValue(val) {
+      if (val === null || val === undefined) return '';
+      let s = String(val).trim();
+      if (/^\d+\.0+$/.test(s)) {
+        s = s.replace(/\.0+$/, '');
+      }
+      return s;
+    }
+
+    // =========================================================================
+    // 1. LOAD MASTER SUPCO DARI GOOGLE SHEETS (SELECT B,C -> SUPCO & NAMA_SUP)
+    // =========================================================================
+    async function initMasterSupco() {
+      const cached = await loadSupcoCache();
+      if (cached && cached.map && Object.keys(cached.map).length > 0) {
+        masterMap = cached.map;
+        masterCount = Object.keys(masterMap).length;
+        const badge = document.getElementById('masterBadge');
+        badge.textContent = `Master Siap (${masterCount.toLocaleString('en-US')} SUPCO • Sinkron...)`;
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800';
+        document.getElementById('statMasterCount').textContent = `${masterCount.toLocaleString('en-US')} SUPCO (Cache Cepat)`;
+      }
+      loadMasterFromGoogleSheets(false);
+    }
+
+    async function loadMasterFromGoogleSheets(isManualRefresh = false) {
+      const badge = document.getElementById('masterBadge');
+      const errBox = document.getElementById('masterErrorBox');
+      const statMaster = document.getElementById('statMasterCount');
+
+      if (masterCount === 0 || isManualRefresh) {
+        badge.textContent = 'Mengunduh Master SUPCO...';
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+      }
+      errBox.classList.add('hidden');
+
+      let csvText = null;
+      let usedFastQuery = false;
+
+      try {
+        const resp = await fetch(`${GVIZ_URL}&t=${Date.now()}`);
+        if (resp.ok) {
+          const text = await resp.text();
+          if (text && !text.trim().startsWith('<!DOCTYPE html')) {
+            csvText = text;
+            usedFastQuery = true;
+          }
+        }
+      } catch (err) {
+        console.warn('Fast GVIZ fetch gagal, beralih ke fallback export:', err);
+      }
+
+      if (!csvText) {
+        try {
+          const resp = await fetch(`${EXPORT_CSV_URL}&t=${Date.now()}`);
+          if (resp.ok) {
+            const text = await resp.text();
+            if (text && !text.trim().startsWith('<!DOCTYPE html')) {
+              csvText = text;
+              usedFastQuery = false;
+            }
+          }
+        } catch (err) {
+          console.warn('Fallback export CSV gagal:', err);
+        }
+      }
+
+      if (!csvText) {
+        if (masterCount > 0) {
+          badge.textContent = `Master Cache (${masterCount.toLocaleString('en-US')} SUPCO)`;
+          badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+          statMaster.textContent = `${masterCount.toLocaleString('en-US')} SUPCO (Cache Offline)`;
+          errBox.classList.remove('hidden');
+          errBox.innerHTML = '<strong>Perhatian:</strong> Gagal mengambil pembaruan langsung dari Google Sheets. Saat ini menggunakan data Master SUPCO terakhir yang tersimpan di browser.';
+          return;
+        }
+
+        badge.textContent = 'Gagal Memuat Master';
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+        statMaster.textContent = '0 SUPCO (Gagal)';
+        errBox.classList.remove('hidden');
+        errBox.innerHTML = '<strong>Gagal memuat Google Sheets!</strong> Pastikan file spreadsheet Master SUPCO sudah diset akses berbaginya (Share) menjadi <strong>"Anyone with the link (Siapa saja yang memiliki link) &rarr; Viewer (Pelihat)"</strong> lalu klik tombol <strong>Refresh Master</strong>.';
+        return;
+      }
+
+      parseMasterCsv(csvText, usedFastQuery, isManualRefresh);
+    }
+
+    function parseMasterCsv(csvText, usedFastQuery, isManualRefresh) {
+      try {
+        const aoa = parseCsvFast(csvText);
+
+        let headerIdx = -1;
+        let supcoCol = usedFastQuery ? 0 : 1;
+        let namaSupCol = usedFastQuery ? 1 : 2;
+
+        for (let r = 0; r < Math.min(10, aoa.length); r++) {
+          const foundSupco = aoa[r].findIndex(v => String(v || '').trim().toUpperCase() === 'SUPCO');
+          if (foundSupco !== -1) {
+            headerIdx = r;
+            supcoCol = foundSupco;
+            const foundNama = aoa[r].findIndex(v => NAMA_SUP_ALIASES.includes(String(v || '').trim().toUpperCase()));
+            namaSupCol = foundNama !== -1 ? foundNama : foundSupco + 1;
+            break;
+          }
+        }
+
+        if (headerIdx === -1) {
+          showToast('Struktur sheet <strong>SUPCO</strong> pada Google Sheets tidak sesuai (kolom SUPCO tidak ditemukan).', 'error');
+          return;
+        }
+
+        const clean = (v) => {
+          const s = String(v ?? '').trim();
+          return (s === '#N/A' || s === '-') ? '' : s;
+        };
+
+        const newMap = {};
+        let count = 0;
+
+        for (let r = headerIdx + 1; r < aoa.length; r++) {
+          const row = aoa[r];
+          const supco = normalizeSupco(row[supcoCol]);
+          if (!supco) continue;
+
+          newMap[supco] = clean(row[namaSupCol]);
+          count++;
+        }
+
+        masterMap = newMap;
+        masterCount = count;
+
+        saveSupcoCache(masterMap);
+
+        const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        const badge = document.getElementById('masterBadge');
+        badge.textContent = `Master Online (${masterCount.toLocaleString('en-US')} SUPCO • ${nowStr})`;
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        document.getElementById('statMasterCount').textContent = `${masterCount.toLocaleString('en-US')} SUPCO (Live SUPCO)`;
+
+        if (isManualRefresh) {
+          showToast(`Data Master Nama Supplier berhasil diperbarui (${masterCount.toLocaleString('en-US')} supplier).`, 'success');
+        }
+
+        if (dailyWorkbook) processDailyWorkbook(false);
+      } catch (err) {
+        showToast('Terjadi kesalahan saat memproses data CSV Master SUPCO: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 2. KONTROL UI RADIO BUTTON
+    // =========================================================================
+    document.querySelectorAll('input[name="mergeMode"]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        if (dailyWorkbook) processDailyWorkbook(false);
+      });
+    });
+
+    // =========================================================================
+    // 3. FILE UPLOAD (EXCEL, CSV & ZIP) + DETEKSI KOLOM NAMA_SUP EKSISTING
+    // =========================================================================
+    function setupDropzone(dzId, inputId, callback) {
+      const dz = document.getElementById(dzId);
+      const inp = document.getElementById(inputId);
+      dz.addEventListener('click', () => inp.click());
+      dz.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dz.classList.add('border-brand-500', 'bg-brand-50');
+      });
+      dz.addEventListener('dragleave', () => {
+        dz.classList.remove('border-brand-500', 'bg-brand-50');
+      });
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('border-brand-500', 'bg-brand-50');
+        if (e.dataTransfer.files.length) callback(e.dataTransfer.files[0]);
+      });
+      inp.addEventListener('change', (e) => {
+        if (e.target.files.length) callback(e.target.files[0]);
+      });
+    }
+
+    function getExcelColLetter(colIdx) {
+      let letter = '';
+      let n = colIdx + 1;
+      while (n > 0) {
+        let mod = (n - 1) % 26;
+        letter = String.fromCharCode(65 + mod) + letter;
+        n = Math.floor((n - 1) / 26);
+      }
+      return letter;
+    }
+
+    function detectExistingNamaSupCol(rawAoa, headerRowIdx) {
+      const headerRow = rawAoa[headerRowIdx] || [];
+      const subHeaderRow = (headerRowIdx + 1 < rawAoa.length) ? rawAoa[headerRowIdx + 1] : [];
+
+      for (let c = 0; c < headerRow.length; c++) {
+        const h1 = String(headerRow[c] || '').trim().toUpperCase();
+        const h2 = String(subHeaderRow[c] || '').trim().toUpperCase();
+        if (NAMA_SUP_ALIASES.includes(h1) || NAMA_SUP_ALIASES.includes(h2)) {
+          return { index: c, name: String(headerRow[c] || subHeaderRow[c] || 'NAMA_SUP').trim() };
+        }
+      }
+      return null;
+    }
+
+    function populatePositionDropdown(rawAoa, headerRowIdx, supcoColIdx) {
+      const posSelect = document.getElementById('posOption');
+      const headerRow = rawAoa[headerRowIdx] || [];
+      const subHeaderRow = (headerRowIdx + 1 < rawAoa.length) ? rawAoa[headerRowIdx + 1] : [];
+
+      posSelect.innerHTML = '';
+
+      const optStart = document.createElement('option');
+      optStart.value = '0';
+      optStart.textContent = 'Di Paling Kiri (Sebelum Kolom A)';
+      posSelect.appendChild(optStart);
+
+      // Default posisi insert: tepat setelah kolom SUPCO
+      const defaultIdx = String(supcoColIdx + 1);
+
+      for (let c = 0; c < headerRow.length; c++) {
+        let colLabel = String(headerRow[c] || '').trim();
+        if (!colLabel && subHeaderRow[c]) colLabel = String(subHeaderRow[c] || '').trim();
+        if (!colLabel) colLabel = '(Kolom Kosong)';
+
+        const colLetter = getExcelColLetter(c);
+        const opt = document.createElement('option');
+        opt.value = String(c + 1);
+        opt.textContent = `Setelah Kolom ${colLetter} (${colLabel})`;
+        posSelect.appendChild(opt);
+      }
+
+      const optEnd = document.createElement('option');
+      optEnd.value = String(headerRow.length);
+      optEnd.textContent = `Di Paling Kanan (Setelah Kolom ${getExcelColLetter(Math.max(0, headerRow.length - 1))})`;
+      posSelect.appendChild(optEnd);
+
+      posSelect.disabled = false;
+      posSelect.value = defaultIdx;
+    }
+
+    function trimEmptyBounds(aoa) {
+      let arr = aoa.map(r => [...r]);
+      while (arr.length > 0 && arr[arr.length - 1].every(cell => String(cell ?? '').trim() === '')) {
+        arr.pop();
+      }
+      let maxCol = 0;
+      arr.forEach(row => {
+        for (let c = row.length - 1; c >= 0; c--) {
+          if (String(row[c] ?? '').trim() !== '') {
+            if (c + 1 > maxCol) maxCol = c + 1;
+            break;
+          }
+        }
+      });
+      if (maxCol > 0) {
+        arr = arr.map(row => row.slice(0, maxCol));
+      }
+      return arr;
+    }
+
+    function readWorkbookSafely(uint8Arr) {
+      return XLSX.read(uint8Arr, { type: 'array', cellDates: true, raw: true });
+    }
+
+    async function handleZipFile(file) {
+      if (typeof JSZip === 'undefined') {
+        showToast('Library JSZip gagal dimuat. Pastikan koneksi internet aktif.', 'error');
+        return;
+      }
+
+      const badge = document.getElementById('dailyBadge');
+      badge.textContent = 'Mengekstrak ZIP...';
+      badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const validEntries = [];
+
+        zip.forEach((relativePath, zipEntry) => {
+          if (zipEntry.dir) return;
+          const lower = relativePath.toLowerCase();
+          if (lower.startsWith('__macosx/') || relativePath.split('/').pop().startsWith('~$')) return;
+          if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
+            validEntries.push({
+              name: relativePath,
+              shortName: relativePath.split('/').pop(),
+              entry: zipEntry
+            });
+          }
+        });
+
+        if (validEntries.length === 0) {
+          badge.textContent = 'ZIP Kosong';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+          showToast('Tidak ditemukan file <strong>.xlsx, .xls, atau .csv</strong> di dalam arsip ZIP tersebut.', 'warn');
+          return;
+        }
+
+        validEntries.sort((a, b) => a.name.localeCompare(b.name));
+        zipEntriesCache = [];
+
+        for (const item of validEntries) {
+          const uint8 = await item.entry.async('uint8array');
+          zipEntriesCache.push({
+            name: item.name,
+            shortName: item.shortName,
+            data: uint8
+          });
+        }
+
+        zipBaseName = file.name.replace(/\.[^/.]+$/, '');
+        const zipPanel = document.getElementById('zipPanel');
+        const zipSelect = document.getElementById('zipEntrySelect');
+        zipPanel.classList.remove('hidden');
+        document.getElementById('zipArchiveInfo').textContent = `${file.name} (${zipEntriesCache.length} file ditemukan)`;
+
+        zipSelect.innerHTML = '';
+
+        if (zipEntriesCache.length > 1) {
+          const optAll = document.createElement('option');
+          optAll.value = '__ALL__';
+          optAll.textContent = `Gabungkan Semua (${zipEntriesCache.length} file sekaligus)`;
+          zipSelect.appendChild(optAll);
+        }
+
+        zipEntriesCache.forEach((item, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = `${idx + 1}. ${item.name}`;
+          zipSelect.appendChild(opt);
+        });
+
+        zipSelect.value = zipEntriesCache.length > 1 ? '__ALL__' : '0';
+        loadSelectedZipEntry();
+      } catch (err) {
+        badge.textContent = 'Gagal Ekstrak ZIP';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+        showToast('Gagal membaca arsip ZIP: ' + err.message, 'error');
+      }
+    }
+
+    function loadSelectedZipEntry() {
+      const zipSelect = document.getElementById('zipEntrySelect');
+      const val = zipSelect.value;
+
+      if (val === '__ALL__') {
+        try {
+          let combinedAoa = [];
+          let targetSheetName = 'GABUNGAN_ZIP';
+
+          zipEntriesCache.forEach((item, idx) => {
+            const wb = readWorkbookSafely(item.data);
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            if (idx === 0) targetSheetName = wb.SheetNames[0] || 'GABUNGAN_ZIP';
+
+            let aoa = trimEmptyBounds(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }));
+            if (aoa.length === 0) return;
+
+            let hIdx = 0;
+            let sCol = -1;
+            for (let r = 0; r < Math.min(10, aoa.length); r++) {
+              for (let c = 0; c < aoa[r].length; c++) {
+                if (SUPCO_KEY_HEADERS.includes(String(aoa[r][c] || '').trim().toUpperCase())) {
+                  hIdx = r;
+                  sCol = c;
+                  break;
+                }
+              }
+              if (sCol !== -1) break;
+            }
+
+            if (idx === 0) {
+              combinedAoa = aoa.slice(0);
+            } else {
+              let startRow = hIdx + 1;
+              while (startRow < aoa.length) {
+                const v = String(aoa[startRow][sCol] || '').trim().toUpperCase();
+                if (v && !SUPCO_KEY_HEADERS.includes(v)) break;
+                startRow++;
+              }
+              combinedAoa.push(...aoa.slice(startRow));
+            }
+          });
+
+          const newWs = XLSX.utils.aoa_to_sheet(combinedAoa);
+          const newWb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(newWb, newWs, targetSheetName);
+
+          dailyWorkbook = newWb;
+          dailyFileName = `${zipBaseName}_GABUNGAN_${zipEntriesCache.length}_FILE`;
+
+          const badge = document.getElementById('dailyBadge');
+          badge.textContent = `ZIP Gabungan Siap (${zipEntriesCache.length} File)`;
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+
+          const info = document.getElementById('dailyInfo');
+          info.classList.remove('hidden');
+          document.getElementById('dailySummary').textContent = `Arsip aktif: ${zipBaseName}.zip (Gabungan ${zipEntriesCache.length} file)`;
+
+          processDailyWorkbook(true);
+        } catch (err) {
+          showToast('Gagal menggabungkan file dalam ZIP: ' + err.message, 'error');
+        }
+      } else {
+        const idx = parseInt(val, 10);
+        const item = zipEntriesCache[idx];
+        if (!item) return;
+
+        try {
+          dailyWorkbook = readWorkbookSafely(item.data);
+          dailyFileName = item.shortName.replace(/\.[^/.]+$/, '');
+
+          const badge = document.getElementById('dailyBadge');
+          badge.textContent = 'File ZIP Terbaca';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+
+          const info = document.getElementById('dailyInfo');
+          info.classList.remove('hidden');
+          document.getElementById('dailySummary').textContent = `File aktif dari ZIP: ${item.name}`;
+
+          processDailyWorkbook(true);
+        } catch (err) {
+          showToast('Gagal membaca file di dalam ZIP: ' + err.message, 'error');
+        }
+      }
+    }
+
+    document.getElementById('zipEntrySelect').addEventListener('change', loadSelectedZipEntry);
+
+    function handleDailyFile(file) {
+      hideToast();
+      if (file.name.toLowerCase().endsWith('.zip')) {
+        handleZipFile(file);
+        return;
+      }
+
+      zipEntriesCache = [];
+      document.getElementById('zipPanel').classList.add('hidden');
+
+      dailyFileName = file.name.replace(/\.[^/.]+$/, '');
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          dailyWorkbook = readWorkbookSafely(new Uint8Array(e.target.result));
+          const badge = document.getElementById('dailyBadge');
+          badge.textContent = 'File Terbaca';
+          badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+
+          const info = document.getElementById('dailyInfo');
+          info.classList.remove('hidden');
+          document.getElementById('dailySummary').textContent = `File aktif: ${file.name}`;
+
+          processDailyWorkbook(true);
+        } catch (err) {
+          showToast('Gagal membaca file Excel/CSV: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // =========================================================================
+    // 4. LOGIKA PENGGABUNGAN NAMA_SUP (REPLACE / INSERT) + KUNCI TEXT SUPCO
+    // =========================================================================
+    function processDailyWorkbook(isNewFile = false) {
+      if (!dailyWorkbook) return;
+
+      const sheetName = dailyWorkbook.SheetNames[0];
+      const ws = dailyWorkbook.Sheets[sheetName];
+      let rawAoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      const origMerges = ws['!merges'] || [];
+
+      rawAoa = trimEmptyBounds(rawAoa);
+
+      if (rawAoa.length < 2) {
+        showToast('File yang diupload tidak memiliki baris data yang cukup.', 'warn');
+        return;
+      }
+
+      let headerRowIdx = 0;
+      let supcoColIdx = -1;
+
+      for (let r = 0; r < Math.min(10, rawAoa.length); r++) {
+        for (let c = 0; c < rawAoa[r].length; c++) {
+          const val = String(rawAoa[r][c] || '').trim().toUpperCase();
+          if (SUPCO_KEY_HEADERS.includes(val)) {
+            headerRowIdx = r;
+            supcoColIdx = c;
+            break;
+          }
+        }
+        if (supcoColIdx !== -1) break;
+      }
+
+      if (supcoColIdx === -1) {
+        showToast('Kolom <strong>SUPCO / KODE_SUPCO / KODE_SUPPLIER</strong> tidak ditemukan pada 10 baris pertama file yang diupload!', 'error');
+        return;
+      }
+
+      const existingNamaSup = detectExistingNamaSupCol(rawAoa, headerRowIdx);
+
+      const detectedSummaryEl = document.getElementById('detectedColsSummary');
+      const conflictPanel = document.getElementById('conflictPanel');
+      if (existingNamaSup) {
+        const colLetter = getExcelColLetter(existingNamaSup.index);
+        detectedSummaryEl.textContent = `Terdeteksi kolom ${existingNamaSup.name} di Kolom ${colLetter}`;
+        conflictPanel.classList.remove('hidden');
+        document.getElementById('detectedColNames').textContent = `${existingNamaSup.name} (Kolom ${colLetter})`;
+      } else {
+        detectedSummaryEl.textContent = 'Kolom NAMA_SUP belum ada (Mode Insert Baru)';
+        conflictPanel.classList.add('hidden');
+      }
+
+      if (isNewFile || document.getElementById('posOption').options.length <= 1) {
+        populatePositionDropdown(rawAoa, headerRowIdx, supcoColIdx);
+      }
+
+      let dataStartIdx = headerRowIdx + 1;
+      while (dataStartIdx < rawAoa.length) {
+        const cellVal = String(rawAoa[dataStartIdx][supcoColIdx] || '').trim().toUpperCase();
+        if (cellVal && !SUPCO_KEY_HEADERS.includes(cellVal)) {
+          break;
+        }
+        dataStartIdx++;
+      }
+
+      const mergeMode = document.querySelector('input[name="mergeMode"]:checked').value;
+      const isReplaceMode = Boolean(existingNamaSup && mergeMode === 'replace');
+
+      const posSelect = document.getElementById('posOption');
+      const posVal = parseInt(posSelect.value, 10);
+      const insertIdx = !isNaN(posVal)
+        ? Math.max(0, Math.min(posVal, rawAoa[headerRowIdx].length))
+        : rawAoa[headerRowIdx].length;
+
+      posSelect.disabled = isReplaceMode;
+
+      const origHeaderRow = rawAoa[headerRowIdx] || [];
+      const origSubHeaderRow = (headerRowIdx + 1 < rawAoa.length) ? rawAoa[headerRowIdx + 1] : [];
+      const origTextCols = new Set([supcoColIdx]);
+
+      for (let c = 0; c < origHeaderRow.length; c++) {
+        const h1 = String(origHeaderRow[c] || '').trim().toUpperCase();
+        const h2 = String(origSubHeaderRow[c] || '').trim().toUpperCase();
+        if (TEXT_FORCE_HEADERS.has(h1) || TEXT_FORCE_HEADERS.has(h2)) {
+          origTextCols.add(c);
+        }
+      }
+
+      const summaryLabels = ['TOTAL', 'GRAND TOTAL', 'SUBTOTAL', 'JUMLAH'];
+      const newAoa = [];
+      let matched = 0;
+      let unmatched = 0;
+      const unmatchedCodes = [];
+
+      for (let r = 0; r < rawAoa.length; r++) {
+        const row = [...rawAoa[r]];
+        while (row.length < rawAoa[headerRowIdx].length) row.push('');
+
+        if (r === headerRowIdx) {
+          if (isReplaceMode) {
+            row[existingNamaSup.index] = 'NAMA_SUP';
+          } else {
+            row.splice(insertIdx, 0, 'NAMA_SUP');
+          }
+        } else if (r >= dataStartIdx) {
+          origTextCols.forEach(cIdx => {
+            if (cIdx < row.length) {
+              row[cIdx] = formatAsTextValue(row[cIdx]);
+            }
+          });
+
+          const supco = normalizeSupco(row[supcoColIdx]);
+          const isSummaryRow = summaryLabels.includes(supco);
+          const hasMatch = Boolean(supco && !isSummaryRow && Object.prototype.hasOwnProperty.call(masterMap, supco));
+          const namaSupVal = hasMatch ? (masterMap[supco] || '') : '';
+
+          if (supco && !isSummaryRow) {
+            if (hasMatch) matched++;
+            else {
+              unmatched++;
+              unmatchedCodes.push(supco);
+            }
+          }
+
+          if (isReplaceMode) {
+            if (hasMatch) {
+              row[existingNamaSup.index] = namaSupVal;
+            }
+          } else {
+            row.splice(insertIdx, 0, namaSupVal);
+          }
+        } else {
+          if (!isReplaceMode) {
+            row.splice(insertIdx, 0, '');
+          }
+        }
+
+        newAoa.push(row);
+      }
+
+      const targetNamaSupColIdx = isReplaceMode ? existingNamaSup.index : insertIdx;
+
+      const textFinalIndices = new Set();
+      const finalHeaderRow = newAoa[headerRowIdx] || [];
+      const finalSubHeaderRow = (headerRowIdx + 1 < newAoa.length) ? newAoa[headerRowIdx + 1] : [];
+
+      for (let c = 0; c < finalHeaderRow.length; c++) {
+        const h1 = String(finalHeaderRow[c] || '').trim().toUpperCase();
+        const h2 = String(finalSubHeaderRow[c] || '').trim().toUpperCase();
+        if (TEXT_FORCE_HEADERS.has(h1) || TEXT_FORCE_HEADERS.has(h2)) {
+          textFinalIndices.add(c);
+        }
+      }
+
+      const maxValidRow = newAoa.length - 1;
+      const maxValidCol = (newAoa[headerRowIdx] ? newAoa[headerRowIdx].length : 1) - 1;
+      const newMerges = [];
+
+      origMerges.forEach(m => {
+        if (m.s.r > maxValidRow || m.s.c > maxValidCol) return;
+        const nm = {
+          s: { r: m.s.r, c: m.s.c },
+          e: { r: Math.min(m.e.r, maxValidRow), c: Math.min(m.e.c, maxValidCol) }
+        };
+        if (!isReplaceMode) {
+          if (nm.s.c >= insertIdx) nm.s.c += 1;
+          if (nm.e.c >= insertIdx) nm.e.c += 1;
+        }
+        newMerges.push(nm);
+      });
+
+      if (!isReplaceMode && dataStartIdx - headerRowIdx > 1) {
+        const subRow = rawAoa[headerRowIdx + 1] || [];
+        const isSubHeaderText = subRow.some(v => typeof v === 'string' && v.trim() !== '');
+        if (isSubHeaderText) {
+          newMerges.push({
+            s: { r: headerRowIdx, c: insertIdx },
+            e: { r: headerRowIdx + 1, c: insertIdx }
+          });
+        }
+      }
+
+      processedSheetData = {
+        sheetName,
+        aoa: newAoa,
+        merges: newMerges,
+        headerRowIdx,
+        dataStartIdx,
+        isReplaceMode,
+        targetNamaSupColIdx,
+        textFinalIndices,
+        stats: { total: matched + unmatched, matched, unmatched },
+        unmatchedCodes
+      };
+
+      renderPreview();
+    }
+
+    // =========================================================================
+    // 5. RENDER PREVIEW TABEL
+    // =========================================================================
+    function renderPreview() {
+      if (!processedSheetData) return;
+      const { aoa, headerRowIdx, dataStartIdx, isReplaceMode, targetNamaSupColIdx, textFinalIndices, stats, unmatchedCodes } = processedSheetData;
+
+      document.getElementById('statTotal').textContent = stats.total.toLocaleString('en-US');
+      document.getElementById('statMatched').textContent = stats.matched.toLocaleString('en-US');
+      document.getElementById('statUnmatched').textContent = stats.unmatched.toLocaleString('en-US');
+
+      const uBox = document.getElementById('unmatchedBox');
+      if (unmatchedCodes.length > 0) {
+        uBox.classList.remove('hidden');
+        uBox.innerHTML = `<strong>SUPCO belum ditemukan di Master SUPCO (${unmatchedCodes.length}):</strong> ${unmatchedCodes.slice(0, 35).join(', ')}${unmatchedCodes.length > 35 ? '...' : ''}`;
+      } else {
+        uBox.classList.add('hidden');
+      }
+
+      const legendBox = document.getElementById('legendBox');
+      legendBox.classList.remove('hidden');
+      legendBox.classList.add('flex');
+
+      document.getElementById('btnDownloadXlsx').disabled = false;
+      document.getElementById('btnDownloadCsv').disabled = false;
+
+      const thead = document.querySelector('#previewTable thead');
+      const tbody = document.querySelector('#previewTable tbody');
+      thead.innerHTML = '';
+      tbody.innerHTML = '';
+
+      const maxPreviewCols = Math.max(targetNamaSupColIdx + 6, 16);
+      const trHead = document.createElement('tr');
+      const headerRow = aoa[headerRowIdx];
+
+      for (let c = 0; c < Math.min(headerRow.length, maxPreviewCols); c++) {
+        const th = document.createElement('th');
+        th.textContent = headerRow[c] || '';
+        th.className = 'px-3 py-2 text-left font-bold border-b border-slate-200 ';
+        if (c === targetNamaSupColIdx) {
+          th.className += isReplaceMode ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900';
+        } else {
+          th.className += 'bg-slate-100 text-slate-700';
+        }
+        trHead.appendChild(th);
+      }
+      thead.appendChild(trHead);
+
+      const previewLimit = Math.min(aoa.length, dataStartIdx + 30);
+      for (let r = dataStartIdx; r < previewLimit; r++) {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        for (let c = 0; c < Math.min(aoa[r].length, maxPreviewCols); c++) {
+          const td = document.createElement('td');
+          let val = aoa[r][c];
+          if (val instanceof Date) {
+            val = val.toISOString().split('T')[0];
+          } else if (textFinalIndices.has(c)) {
+            val = formatAsTextValue(val);
+          } else if (typeof val === 'number') {
+            val = Number.isInteger(val)
+              ? val.toLocaleString('en-US')
+              : val.toLocaleString('en-US', { maximumFractionDigits: 2 });
+          }
+          td.textContent = val;
+          td.className = 'px-3 py-1.5 border-b border-slate-100 ';
+          if (c === targetNamaSupColIdx) {
+            td.className += isReplaceMode
+              ? 'bg-amber-50/80 text-amber-900 font-semibold'
+              : 'bg-blue-50/80 text-blue-900 font-semibold';
+          } else if (textFinalIndices.has(c)) {
+            td.className += 'font-mono text-slate-800';
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+
+    // =========================================================================
+    // 6. EXPORT EXCEL (.XLSX) & PIPE-DELIMITED CSV (|) - GOOGLE SITES SAFE
+    // =========================================================================
+    function triggerSafeDownload(dataUri, fileName) {
+      const a = document.createElement('a');
+      a.href = dataUri;
+      a.download = fileName;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    document.getElementById('btnDownloadXlsx').addEventListener('click', () => {
+      if (!processedSheetData) return;
+      try {
+        const { sheetName, aoa, merges, dataStartIdx, isReplaceMode, targetNamaSupColIdx, textFinalIndices } = processedSheetData;
+
+        const newWs = XLSX.utils.aoa_to_sheet(aoa);
+        newWs['!merges'] = merges;
+
+        const totalCols = aoa[0] ? aoa[0].length : 0;
+
+        for (let R = 0; R < dataStartIdx; ++R) {
+          for (let C = 0; C < totalCols; ++C) {
+            const addr = XLSX.utils.encode_cell({ r: R, c: C });
+            if (!newWs[addr]) newWs[addr] = { t: 's', v: '' };
+
+            let fillRgb = 'E2E8F0';
+            let fontRgb = '000000';
+            if (C === targetNamaSupColIdx) {
+              fillRgb = isReplaceMode ? 'D97706' : '005EB8';
+              fontRgb = 'FFFFFF';
+            }
+
+            newWs[addr].s = {
+              font: { bold: true, sz: 10, color: { rgb: fontRgb } },
+              fill: { fgColor: { rgb: fillRgb } },
+              alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+              border: {
+                top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+                bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+                left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+                right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+              }
+            };
+          }
+        }
+
+        for (let R = dataStartIdx; R < aoa.length; ++R) {
+          for (let C = 0; C < totalCols; ++C) {
+            const addr = XLSX.utils.encode_cell({ r: R, c: C });
+            if (aoa[R][C] instanceof Date) {
+              if (newWs[addr]) {
+                newWs[addr].t = 'd';
+                newWs[addr].z = 'yyyy-mm-dd';
+              }
+            } else if (textFinalIndices.has(C)) {
+              const strVal = formatAsTextValue(aoa[R][C]);
+              newWs[addr] = {
+                t: 's',
+                v: strVal,
+                z: '@',
+                s: { numFmt: '@' }
+              };
+            }
+          }
+        }
+
+        const newWb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(newWb, newWs, sheetName);
+
+        const wbBase64 = XLSX.write(newWb, { bookType: 'xlsx', type: 'base64' });
+        const dataUri = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbBase64;
+        triggerSafeDownload(dataUri, `${dailyFileName}_WITH_NAMA_SUP.xlsx`);
+      } catch (err) {
+        showToast('Gagal membuat file Excel: ' + err.message, 'error');
+      }
+    });
+
+    document.getElementById('btnDownloadCsv').addEventListener('click', () => {
+      if (!processedSheetData) return;
+      try {
+        const { aoa, headerRowIdx, dataStartIdx, textFinalIndices } = processedSheetData;
+        const lines = [];
+
+        const targetRows = [aoa[headerRowIdx], ...aoa.slice(dataStartIdx)];
+        targetRows.forEach((row, rIdx) => {
+          const formatted = row.map((v, cIdx) => {
+            if (v instanceof Date) return v.toISOString().split('T')[0];
+            if (rIdx > 0 && textFinalIndices.has(cIdx)) {
+              return formatAsTextValue(v).replace(/\|/g, ' ');
+            }
+            return String(v ?? '').replace(/\|/g, ' ').trim();
+          });
+          lines.push(formatted.join('|'));
+        });
+
+        const csvContent = '\uFEFF' + lines.join('\n');
+        const dataUri = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent);
+        triggerSafeDownload(dataUri, `${dailyFileName}_WITH_NAMA_SUP.csv`);
+      } catch (err) {
+        showToast('Gagal membuat file CSV: ' + err.message, 'error');
+      }
+    });
+
+    // Event Listeners
+    document.getElementById('posOption').addEventListener('change', () => processDailyWorkbook(false));
+    document.getElementById('btnReloadMaster').addEventListener('click', () => loadMasterFromGoogleSheets(true));
+
+    // Inisialisasi
+    setupDropzone('dzDaily', 'fileDaily', handleDailyFile);
+    initMasterSupco();
+  </script>
+</body>
+</html>
